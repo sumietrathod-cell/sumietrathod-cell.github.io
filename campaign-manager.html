@@ -178,6 +178,14 @@ summary { cursor: pointer; color: #86e6d1; }
   </article>
   <article id="campaign-work" hidden>
     <h2>Campaigns and appointments</h2>
+    <details id="sales-call-queue">
+      <summary>Sales call queue</summary>
+      <p>Open a lead to review its call permission and follow-up.</p>
+      <ul class="list" id="sales-call-queue-list"></ul>
+      <button type="button" id="sales-call-queue-refresh">Refresh queue</button>
+      <button type="button" id="sales-call-queue-more" hidden>Load more</button>
+      <p id="sales-call-queue-status" role="status"></p>
+    </details>
     <form id="campaign-start"><label>Campaign name<input name="campaignName" maxlength="120" required></label><button>Start manual campaign</button></form>
     <p>Open a lead to enrol it. Enrolment schedules a dashboard follow-up for tomorrow in India when the lead has no follow-up date.</p>
     <h3>Upcoming appointments</h3><ul id="appointment-list"></ul><button id="work-refresh" type="button">Refresh campaigns and appointments</button>
@@ -580,6 +588,7 @@ function clearSession() {
   editLead.querySelector('button[type="submit"]').disabled = false;
   reloadLead.disabled = false;
   workPanel.hidden=true;
+  resetSalesCallQueue();
   workStatus.textContent='';
   appointmentList.replaceChildren();
   campaignSelect.replaceChildren();
@@ -1707,12 +1716,87 @@ callPermissionForm.addEventListener('submit', async (event) => {
       return;
     }
     showCallPermission(context, record, 'Saved. ');
+    if (salesCallQueue.open) loadSalesCallQueue();
   } catch {
     if (isCurrentCallPermission(context)) callPermissionStatus.textContent = 'Could not save call permission. Refresh details to check the latest record.';
   } finally {
     if (isCurrentCallPermission(context)) callPermissionButton.disabled = false;
   }
 });
+
+const salesCallQueue = byWorkId('sales-call-queue');
+const salesCallQueueList = byWorkId('sales-call-queue-list');
+const salesCallQueueRefresh = byWorkId('sales-call-queue-refresh');
+const salesCallQueueMore = byWorkId('sales-call-queue-more');
+const salesCallQueueStatus = byWorkId('sales-call-queue-status');
+const salesCallQueuePageSize = 25;
+let salesCallQueueVersion = 0;
+let salesCallQueueOffset = 0;
+
+function resetSalesCallQueue() {
+  salesCallQueueVersion += 1;
+  salesCallQueueOffset = 0;
+  salesCallQueue.open = false;
+  salesCallQueueList.replaceChildren();
+  salesCallQueueStatus.textContent = '';
+  salesCallQueueMore.hidden = true;
+  salesCallQueueMore.disabled = false;
+  salesCallQueueRefresh.disabled = false;
+}
+
+async function loadSalesCallQueue(append = false) {
+  const token = accessToken;
+  if (!token || !adminSession || (append && salesCallQueueMore.disabled)) return;
+  const version = ++salesCallQueueVersion;
+  const isCurrent = () => token === accessToken && adminSession && version === salesCallQueueVersion;
+  const offset = append ? salesCallQueueOffset : 0;
+  if (!append) {
+    salesCallQueueOffset = 0;
+    salesCallQueueList.replaceChildren();
+    salesCallQueueMore.hidden = true;
+  }
+  salesCallQueueMore.disabled = true;
+  salesCallQueueRefresh.disabled = true;
+  salesCallQueueStatus.textContent = 'Loading sales call queue…';
+  try {
+    const rows = await request('/rest/v1/rpc/campaign_sales_call_queue', {
+      method: 'POST', body: JSON.stringify({ p_offset: offset }),
+    }, token);
+    if (!isCurrent()) return;
+    const page = rows.slice(0, salesCallQueuePageSize);
+    if (!append || page.length) {
+      renderRows(salesCallQueueList, page.map((lead) => ({
+        title: lead.name,
+        detail: [lead.company, lead.country, lead.follow_up_on ? 'Follow-up ' + lead.follow_up_on : 'No follow-up date']
+          .filter(Boolean).join(' · '),
+        onOpen: () => openLead(lead.id),
+      })), 'No leads with confirmed permission are due for a call.', append);
+    }
+    salesCallQueueOffset = offset + page.length;
+    salesCallQueueMore.hidden = rows.length <= salesCallQueuePageSize;
+    salesCallQueueStatus.textContent = '';
+  } catch (error) {
+    if (isCurrent()) {
+      if (error.status === 401) {
+        clearSession();
+        message.textContent = 'Your session expired. Sign in again.';
+      } else {
+        salesCallQueueStatus.textContent = 'Could not load the queue. Refresh to retry.';
+      }
+    }
+  } finally {
+    if (isCurrent()) {
+      salesCallQueueMore.disabled = false;
+      salesCallQueueRefresh.disabled = false;
+    }
+  }
+}
+
+salesCallQueue.addEventListener('toggle', () => {
+  if (salesCallQueue.open) loadSalesCallQueue();
+});
+salesCallQueueRefresh.addEventListener('click', () => loadSalesCallQueue());
+salesCallQueueMore.addEventListener('click', () => loadSalesCallQueue(true));
 </script>
 </body>
 </html>
