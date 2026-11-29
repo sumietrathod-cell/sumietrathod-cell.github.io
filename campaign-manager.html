@@ -171,6 +171,11 @@ summary { cursor: pointer; color: #86e6d1; }
     <button type="button" id="partner-refresh">Refresh my totals</button>
     <p id="partner-totals" role="status"></p></article>
   <article><h2>Leads</h2><form id="find-leads"><label>Search by<select name="field"><option value="name">Name</option><option value="company">Business</option><option value="country">Country</option><option value="status">Status</option></select></label><label>Search leads<input name="term" type="search" maxlength="120"></label><button>Search</button> <button id="clear-search" type="button">Clear search</button></form><ul class="list" id="lead-list"></ul></article>
+  <article id="sales-call-handoff" hidden>
+    <h2>Aarohi simulation</h2>
+    <p id="sales-call-summary"></p>
+    <p>Open Aarohi Auto Lead QA 20261126 to record the simulated call in Contact history.</p>
+  </article>
   <article id="campaign-work" hidden>
     <h2>Campaigns and appointments</h2>
     <form id="campaign-start"><label>Campaign name<input name="campaignName" maxlength="120" required></label><button>Start manual campaign</button></form>
@@ -195,6 +200,10 @@ summary { cursor: pointer; color: #86e6d1; }
       <form id="campaign-enrol"><label>Active campaign<select name="campaign" required></select></label><button>Enrol lead</button></form>
       <form id="appointment-add"><label>Appointment time (India)<input name="when" type="datetime-local" required></label><label>Purpose<input name="purpose" maxlength="160" required></label><button>Book appointment</button></form>
       <h3>Contact history</h3><form id="log-contact"><label>Contact method<select name="channel"><option>Phone</option><option>Email</option><option>WhatsApp</option><option>Meeting</option></select></label><label>What happened?<textarea name="outcome" required maxlength="1000"></textarea></label><button>Save contact note</button></form><ul id="contact-history" class="list"></ul>
+      <div id="sales-call-action" hidden>
+        <button type="button" id="save-sales-call">Save simulated call</button>
+        <p id="sales-call-status" role="status"></p>
+      </div>
       <p id="work-lead-status" role="status"></p>
     </div>
     <form id="record-sale" hidden>
@@ -1116,6 +1125,7 @@ async function openLead(id, refreshed = false) {
     leadSnapshot = lead;
     document.getElementById('lead-follow-up-draft').replaceChildren(replyDraftControl('follow',lead.id));
     workLead.hidden=false;
+    showSalesCallHandoff(lead);
     loadContactHistory(id,token);
     leadTitle.textContent = lead.name;
     renderLeadDetails(lead);
@@ -1447,6 +1457,7 @@ function resetWorkLead(){
   workLead.hidden=true;
   appointmentForm.reset();
   workLeadStatus.textContent='';
+  showSalesCallHandoff();
 }
 async function refreshWork(){
   const token=accessToken, version=++workVersion;
@@ -1528,6 +1539,70 @@ workSubmit(contactForm,true,async(v,lead,id,token)=>{
   await insertWork('activities',{id,lead_id:lead,activity_type:v.channel,description,activity_date:new Date().toISOString()},token);
   await loadContactHistory(lead,token);
   return 'Contact note saved.';
+});
+
+const salesCallPanel = byWorkId('sales-call-handoff');
+const salesCallAction = byWorkId('sales-call-action');
+const salesCallButton = byWorkId('save-sales-call');
+const salesCallStatus = byWorkId('sales-call-status');
+const salesCallTestLead = 'Aarohi Auto Lead QA 20261126';
+const salesCallHandoff = parseSalesCallHandoff(location.hash);
+let savingSalesCall = false;
+
+function parseSalesCallHandoff(fragment) {
+  const params = new URLSearchParams(fragment.slice(1));
+  const id = params.get('sales-call') || '';
+  const languages = new Map([['gu-IN', 'Gujarati'], ['hi-IN', 'Hindi'], ['en-IN', 'English']]);
+  const outcomes = new Map([
+    ['demo', 'Demo requested'], ['callback', 'Callback requested'], ['declined', 'Declined'],
+    ['optOut', 'Do not call'], ['unanswered', 'No answer'],
+  ]);
+  const language = languages.get(params.get('language'));
+  const outcome = outcomes.get(params.get('outcome'));
+  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id) || !language || !outcome) return null;
+  return { id, description: 'Aarohi sales call simulation · ' + language + ' · ' + outcome };
+}
+
+if (salesCallHandoff) {
+  byWorkId('sales-call-summary').textContent = salesCallHandoff.description;
+  salesCallPanel.hidden = false;
+}
+
+function showSalesCallHandoff(lead) {
+  salesCallAction.hidden = !(salesCallHandoff && lead?.name === salesCallTestLead && adminSession);
+  salesCallStatus.textContent = '';
+}
+
+salesCallButton.addEventListener('click', async () => {
+  const token = accessToken;
+  const lead = leadSnapshot;
+  if (!token || !adminSession || !salesCallHandoff || lead?.name !== salesCallTestLead || savingSalesCall) return;
+  const isCurrent = () => token === accessToken && lead.id === activeLeadId;
+  savingSalesCall = true;
+  salesCallButton.disabled = true;
+  salesCallStatus.textContent = 'Saving simulated call…';
+  try {
+    const { id, description } = salesCallHandoff;
+    await insertWork('activities', {
+      id, lead_id: lead.id, activity_type: 'Phone', description, activity_date: new Date().toISOString(),
+    }, token);
+    const rows = await request('/rest/v1/activities?select=description,activity_type&id=eq.' + id +
+      '&lead_id=eq.' + encodeURIComponent(lead.id), {}, token);
+    if (rows[0]?.description !== description || rows[0]?.activity_type !== 'Phone') {
+      throw Error('Could not verify the saved simulation.');
+    }
+    if (isCurrent()) {
+      salesCallStatus.textContent = 'Simulated call saved in Contact history.';
+      await loadContactHistory(lead.id, token);
+    }
+  } catch (error) {
+    if (isCurrent()) salesCallStatus.textContent = error.status === 401
+      ? 'Sign in again to save the simulated call.'
+      : 'Could not verify the simulation. Retry to check the same call.';
+  } finally {
+    savingSalesCall = false;
+    salesCallButton.disabled = false;
+  }
 });
 </script>
 </body>
