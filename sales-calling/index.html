@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aarohi AI Sales Calling Agent | AAROHAN AI WORLD</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <a href="../index.html">AAROHAN AI WORLD</a>
+    <a href="../salesmitra.html">SalesMitra</a>
+  </header>
+  <main>
+    <h1>Aarohi Sales Calling Agent</h1>
+    <p>Rehearse a sales call with a sample lead. This demo runs on your device.</p>
+    <div class="layout">
+      <section aria-labelledby="setup">
+        <h2 id="setup">Call setup</h2>
+        <form id="call">
+          <label for="language">Language</label>
+          <select id="language">
+            <option value="gu-IN">ગુજરાતી</option>
+            <option value="hi-IN">हिन्दी</option>
+            <option value="en-IN" selected>English</option>
+          </select>
+          <label for="response">Sample lead response</label>
+          <select id="response">
+            <option value="demo">Interested in a demo</option>
+            <option value="callback">Requests a callback</option>
+            <option value="declined">Declines the offer</option>
+            <option value="optOut">Requests no further calls</option>
+            <option value="unanswered">No answer</option>
+          </select>
+          <button type="submit">Run simulated call</button>
+        </form>
+      </section>
+      <section aria-labelledby="result">
+        <h2 id="result">Call result</h2>
+        <p id="outcome" role="status">Choose a language and run a simulated call.</p>
+        <ol id="transcript"></ol>
+        <div id="actions" hidden>
+          <button type="button" id="play">Preview Aarohi’s lines</button>
+          <button type="button" id="stop" hidden>Stop audio</button>
+          <details>
+            <summary>CRM handoff preview</summary>
+            <dl id="handoff"></dl>
+            <a id="crm-link" href="../campaign-manager.html">Record simulation in Campaign Manager</a>
+          </details>
+        </div>
+        <p id="audio-status" role="status"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
