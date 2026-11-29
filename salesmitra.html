@@ -78,6 +78,8 @@ pre{white-space:pre-wrap;background:#fffaf0;border:1px dashed var(--gold);border
 .toast.on{opacity:1}
 .foot{font-size:12px;color:var(--muted);text-align:center;margin-top:20px}
 @media(max-width:640px){.k{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.hero .bot{display:none}.kan{grid-template-columns:repeat(6,150px)}}
+body > .at-tools{position:static;margin:0 auto 12px;padding:0 16px;max-width:1000px}
+body > .at-bar{position:static;transform:none;margin:0 auto 12px;width:max-content;max-width:calc(100% - 32px)}
 </style>
 </head>
 <body>
@@ -99,7 +101,7 @@ pre{white-space:pre-wrap;background:#fffaf0;border:1px dashed var(--gold);border
   <div class="tabs" id="tabs"></div>
   <p><a class="btn c" href="sales-calling/">Open Aarohi Sales Calling Demo</a></p>
   <div id="view"></div>
-  <p class="foot">Leads and emails are saved only in this browser. Use <b>Export CSV</b> to keep a copy. AI can make mistakes: check every email before you send it.</p>
+  <p class="foot">Leads are saved in this browser. Use <b>Export CRM CSV</b> to transfer them to Campaign Manager.</p>
 </div>
 <div class="ov" id="ov"></div>
 <div class="dr" id="dr"></div>
@@ -152,7 +154,8 @@ function vTrain(){
   '<div class="two"><div><label>Email tone</label><select name="tone">'+opt(['Friendly & short','Formal','Hinglish casual'],p.tone)+'</select></div>'+
   '<div><label>Leads per run</label><select name="n">'+opt([5,10,15,20],p.n||10)+'</select></div></div>'+
   '<label>Email language</label><select name="lang">'+opt(['English','Hindi','Gujarati','Hinglish','German'],p.lang)+'</select>'+
-  '<button class="c" type="submit">Start SalesMitra &rarr;</button></form></div>';
+  '<label style="display:flex;align-items:center;gap:8px"><input style="width:auto" type="checkbox" name="foreignOnly"'+(p.foreignOnly?' checked':'')+'> Exclude India and leads without a country</label>'+
+  '<button class="c" type="submit">Start SalesMitra &rarr;</button> <button class="l" type="button" id="aarohan-profile">Fill AAROHAN profile</button></form></div>';
 }
 
 // ---------- 2 run ----------
@@ -160,13 +163,13 @@ function leadPrompt(){
   var p=S.profile||{},skip=S.leads.map(function(l){return l.name}).slice(0,60).join('; ');
   return 'You are SalesMitra, an expert B2B sales development agent. Use web search to do real research. Never invent a business, a fact, an email address or a phone number.\n\n'+
   'WHAT I SELL: '+p.sell+'\nIDEAL CUSTOMER: '+p.ideal+'\nAREA: '+(p.city||'(use the ideal customer description)')+'\nMY SIGNATURE: '+(p.sender||'(leave a placeholder)')+'\nPROOF / OFFER: '+(p.offer||'(none)')+'\nTONE: '+(p.tone||'Friendly & short')+'\nEMAIL LANGUAGE: '+(p.lang||'English')+'\n'+(skip?'ALREADY CONTACTED, SKIP: '+skip+'\n':'')+
-  '\nTASK\n1. DISCOVER '+(p.n||10)+' real businesses that fit the ideal customer, using several different searches (Google listings, directories, association lists).\n'+
-  '2. RESEARCH each one from its own website or listing: what they do, size, rating/reviews, recent news.\n'+
-  '3. Take the email and phone ONLY if published on their website or listing. If not found, leave them empty. Do not guess emails like info@.\n'+
+  '\nTASK\n1. DISCOVER '+(p.n||10)+' real businesses that fit the ideal customer by using several web searches.'+(p.foreignOnly?' Exclude India and businesses without a confirmed country.':'')+'\n'+
+  '2. RESEARCH each business on its official website and include the public page supporting the research. Record the business country separately from the city.\n'+
+  '3. Use only public business email and phone details from the official website. Leave unsupported or patient-only contact details blank. Do not guess emails.\n'+
   '4. SIGNALS: up to 3 short, real reasons to contact them now (e.g. New branch opened, No online booking, Hiring, Slow website, Few reviews).\n'+
   '5. WRITE one cold email per lead, max 110 words: a specific hook from the research in line 1, how my offer helps that exact situation, one easy ask (15-minute call or a short demo), my signature, and a last line: "Not relevant? Just reply \'no\' and I won\'t write again." No hype and no made-up numbers.\n\n'+
   'OUTPUT: first a 3-line summary, then ONE json code block that is a JSON array, one object per lead, with exactly these keys:\n'+
-  '{"name":"","type":"","city":"","website":"","email":"","phone":"","rating":"","research":"2-3 sentences","signals":["",""],"emailSubject":"","emailBody":"","source":"URL where you found them"}';
+  '{"name":"","type":"","city":"","country":"","website":"","email":"","phone":"","rating":"","research":"2-3 sentences","signals":["",""],"emailSubject":"","emailBody":"","source":"Official evidence URL"}';
 }
 function vRun(){
   if(!S.profile||!S.profile.sell)return '<div class="card empty">'+BOT(54)+'<p>First tell SalesMitra what you sell.</p><button class="c" data-go="train">Go to Train</button></div>';
@@ -176,7 +179,20 @@ function vRun(){
   '<details style="margin-top:10px"><summary class="s" style="cursor:pointer">See the agent prompt</summary><pre>'+esc(t)+'</pre></details>'+
   '<div class="warn">Turn on <b>web search</b> in Claude or ChatGPT so the leads are real. It takes 1–3 minutes.</div>'+
   '<h3 style="margin-top:16px">Step B · Paste the result here</h3><p class="s">Copy the whole answer (or just the json block) and paste it below.</p>'+
-  '<textarea id="paste" placeholder="Paste the agent answer here…"></textarea><button class="c" id="imp">Add leads to my dashboard</button><div id="impMsg"></div></div>';
+  '<textarea id="paste" placeholder="Paste the agent answer here…"></textarea><button class="c" id="imp">Add leads to my dashboard</button><div id="impMsg" role="status"></div></div>';
+}
+function countryKey(value){
+  return String(value||'').trim().toLowerCase();
+}
+function isForeignLead(lead){
+  return !['','india','in','ind','bharat','republic of india'].includes(countryKey(lead.country));
+}
+function publicUrl(value){
+  try{
+    var url=new URL(String(value||'').trim());
+    if(['http:','https:'].includes(url.protocol)&&!url.username&&!url.password)return url.href;
+  }catch(e){}
+  return '';
 }
 function parseLeads(txt){
   var m=txt.match(/```(?:json)?\s*([\s\S]*?)```/i),body=m?m[1]:txt;
@@ -184,23 +200,31 @@ function parseLeads(txt){
   if(a<0||b<a)throw new Error('No list of leads found');
   var arr=JSON.parse(body.slice(a,b+1));
   if(!Array.isArray(arr))throw new Error('Not a list');
-  return arr.filter(function(x){return x&&x.name});
+  return arr.filter(function(x){return x&&typeof x.name==='string'&&x.name.trim()});
 }
 function importLeads(){
   var txt=$('#paste').value.trim(),msg=$('#impMsg');
   if(!txt){toast('Paste the agent answer first');return}
   try{
-    var arr=parseLeads(txt),added=0,dup=0;
+    var arr=parseLeads(txt),added=0,dup=0,excluded=0,drafted=0;
     arr.slice().reverse().forEach(function(x){
-      var key=(String(x.name)+'|'+String(x.city||'')).toLowerCase();
-      if(S.leads.some(function(l){return (l.name+'|'+(l.city||'')).toLowerCase()===key||(x.email&&l.email===x.email)})){dup++;return}
-      S.leads.unshift({id:'L'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:String(x.name),type:x.type||'',city:x.city||'',website:x.website||'',email:x.email||'',phone:x.phone||'',rating:x.rating||'',research:x.research||'',signals:Array.isArray(x.signals)?x.signals.slice(0,3):[],emailSubject:x.emailSubject||'',emailBody:x.emailBody||'',source:x.source||'',stage:'Outreach',status:x.emailBody?'drafted':'',messages:[],createdAt:now(),draftedAt:x.emailBody?now():''});
+      if(S.profile?.foreignOnly&&!isForeignLead(x)){excluded++;return}
+      var name=x.name.trim(),city=String(x.city||'').trim(),country=String(x.country||'').trim();
+      var email=String(x.email||'').trim();
+      if(S.leads.some(function(l){
+        return (countryKey(l.name)===countryKey(name)&&countryKey(l.city)===countryKey(city)&&
+          (!l.country||!country||countryKey(l.country)===countryKey(country)))||
+          (email&&countryKey(l.email)===countryKey(email));
+      })){dup++;return}
+      S.leads.unshift({id:'L'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:name,type:x.type||'',city:city,country:country,website:publicUrl(x.website),email:email,phone:x.phone||'',rating:x.rating||'',research:x.research||'',signals:Array.isArray(x.signals)?x.signals.slice(0,3):[],emailSubject:x.emailSubject||'',emailBody:x.emailBody||'',source:publicUrl(x.source),stage:'Outreach',status:x.emailBody?'drafted':'',messages:[],createdAt:now(),draftedAt:x.emailBody?now():''});
       added++;
+      if(x.emailBody)drafted++;
     });
-    if(added){log(added+' new leads found and researched');log(added+' personalized emails drafted')}
+    if(added)log(added+' leads imported');
+    if(drafted)log(drafted+' leads with email drafts imported');
     save();
-    msg.innerHTML='<div class="ok">'+added+' leads added'+(dup?', '+dup+' duplicates skipped':'')+'. Open <b>Outbox</b> to review and send.</div>';
-    if(added){setTimeout(function(){view='outbox';render()},1200)}
+    msg.innerHTML='<div class="ok">'+added+' leads added'+(dup?', '+dup+' duplicates skipped':'')+
+      (excluded?', '+excluded+' excluded by country':'')+'. Review leads and export them from <b>Today</b>.</div>';
   }catch(e){msg.innerHTML='<div class="warn">Could not read the leads. Paste the full answer, including the json block that starts with [ and ends with ].</div>'}
 }
 
@@ -211,9 +235,12 @@ function vToday(){
   var by=STAGES.map(function(s){return [s,L.filter(function(l){return (l.stage||'Outreach')===s}).length]}),mx=Math.max.apply(null,[1].concat(by.map(function(x){return x[1]})));
   return '<div class="k"><div><span>Contacts found</span><b>'+L.length+'</b></div><div><span>Emails sent</span><b>'+sent+'<small style="font-size:13px;color:var(--muted);font-weight:500"> / '+dr+'</small></b></div><div><span>Conversations</span><b>'+conv+'</b></div><div><span>Waiting on you</span><b class="'+(w?'w':'')+'">'+w+'</b></div></div>'+
   (L.length?'':'<div style="margin-top:14px">'+emptyBox()+'</div>')+
+  (L.length?'<div class="card" style="margin-top:14px"><h3>Recent leads</h3>'+L.slice(0,10).map(function(lead){
+    return row(lead,esc([lead.type,lead.city,lead.country].filter(Boolean).join(' · ')));
+  }).join('')+'</div>':'')+
   '<div class="card" style="margin-top:14px"><h3>Contacts by stage</h3>'+by.map(function(x,i){return '<div class="bar"><span>'+x[0]+'</span><div class="tr"><i style="width:'+(x[1]/mx*100)+'%;'+(i>3?'background:var(--pink)':'')+'"></i></div><b>'+x[1]+'</b></div>'}).join('')+'</div>'+
   '<div class="card"><h3>Activity</h3>'+(S.log.length?S.log.slice(0,12).map(function(a){return '<div style="display:flex;gap:8px;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)"><b style="color:var(--green)">✓</b><span style="flex:1">'+esc(a.t)+'</span><span style="color:var(--muted)">'+ago(a.ts)+'</span></div>'}).join(''):'<p class="s">Nothing yet.</p>')+
-  '<button class="l" id="csv">Export CSV</button><button class="l" id="reset" style="color:var(--pink)">Clear all data</button></div>';
+  '<button class="l" id="csv">Export CSV</button><button class="l" id="crm-csv">Export CRM CSV</button> <button class="c" id="crm-review">Review in Campaign Manager</button><button class="l" id="reset" style="color:var(--pink)">Clear all data</button></div>';
 }
 function pill(l){return l.status?'<span class="pill '+l.status+'">'+(l.status==='sent'?'Sent':'Drafted')+'</span>':''}
 function row(l,sub){return '<div class="lead" data-o="'+l.id+'"><div class="av" style="background:'+col(l.name)+'">'+ini(l.name)+'</div><div class="mid"><b>'+esc(l.name)+'</b><small>'+sub+'</small></div>'+pill(l)+'</div>'}
@@ -241,8 +268,10 @@ $('#ov').onclick=closeLead;
 function cur(){return S.leads.filter(function(x){return x.id===openId})[0]}
 function drawLead(){
   var l=cur();if(!l){closeLead();return}
-  var f=[];if(l.city)f.push('📍 '+esc(l.city));if(l.rating)f.push('★ '+esc(l.rating));if(l.phone)f.push('☎ '+esc(l.phone));if(l.email)f.push('✉ '+esc(l.email));
-  var links=(l.website?'<a class="fact" target="_blank" rel="noopener" href="'+esc(l.website)+'">🌐 Website</a>':'')+(l.source&&l.source!==l.website?'<a class="fact" target="_blank" rel="noopener" href="'+esc(l.source)+'">Source</a>':'');
+  var f=[],place=[l.city,l.country].filter(Boolean).filter(function(value,index,place){return place.indexOf(value)===index}).join(', ');
+  if(place)f.push(esc(place));if(l.rating)f.push(esc(l.rating));if(l.phone)f.push(esc(l.phone));if(l.email)f.push(esc(l.email));
+  var website=publicUrl(l.website),source=publicUrl(l.source);
+  var links=(website?'<a class="fact" target="_blank" rel="noopener" href="'+esc(website)+'">Website</a>':'')+(source&&source!==website?'<a class="fact" target="_blank" rel="noopener" href="'+esc(source)+'">Source</a>':'');
   $('#dr').innerHTML='<button class="x" id="xb">×</button><div style="display:flex;gap:12px;align-items:center"><div class="av" style="width:44px;height:44px;background:'+col(l.name)+'">'+ini(l.name)+'</div><div><h2 style="margin:0">'+esc(l.name)+'</h2><span class="s">'+esc(l.type)+'</span></div></div>'+
   '<div class="facts">'+f.map(function(x){return '<span class="fact">'+x+'</span>'}).join('')+links+'</div>'+
   ((l.signals||[]).length?'<div class="facts">'+l.signals.map(function(s){return '<span class="fact sig">'+esc(s)+'</span>'}).join('')+'</div>':'')+
@@ -274,17 +303,60 @@ function drawLead(){
 function bind(){
   [].forEach.call(document.querySelectorAll('[data-o]'),function(e){e.onclick=function(){openLead(e.getAttribute('data-o'))}});
   [].forEach.call(document.querySelectorAll('[data-go]'),function(e){e.onclick=function(){view=e.getAttribute('data-go');render()}});
-  var tf=$('#tf');if(tf)tf.onsubmit=function(ev){ev.preventDefault();var d={};[].forEach.call(tf.elements,function(e){if(e.name)d[e.name]=e.value.trim()});d.n=+d.n||10;S.profile=d;log('SalesMitra trained: '+d.sell);save();view='run';render();window.scrollTo(0,0)};
+  var tf=$('#tf');if(tf)tf.onsubmit=function(ev){ev.preventDefault();var d={};[].forEach.call(tf.elements,function(e){if(e.name)d[e.name]=e.type==='checkbox'?e.checked:e.value.trim()});d.n=+d.n||10;S.profile=d;log('SalesMitra trained: '+d.sell);save();view='run';render();window.scrollTo(0,0)};
+  var preset=$('#aarohan-profile');if(preset)preset.onclick=function(){
+    tf.elements.sell.value='AAROHAN AI WORLD website AI receptionists, WhatsApp automation, and CRM follow-up';
+    tf.elements.ideal.value='Small and mid-sized service businesses with public enquiry or booking pages';
+    tf.elements.city.value='United Kingdom, United Arab Emirates, Singapore, and United States';
+    tf.elements.sender.value='Sumit Rathod, AAROHAN AI WORLD';
+    tf.elements.offer.value='15-minute walkthrough with synthetic enquiries';
+    tf.elements.n.value='5';
+    tf.elements.lang.value='English';
+    tf.elements.foreignOnly.checked=true;
+  };
   var cp=$('#cpP');if(cp)cp.onclick=function(){copy(leadPrompt(),cp)};
   var im=$('#imp');if(im)im.onclick=importLeads;
   var cs=$('#csv');if(cs)cs.onclick=exportCSV;
+  var crm=$('#crm-csv');if(crm)crm.onclick=function(){prepareCrmLeads(false)};
+  var review=$('#crm-review');if(review)review.onclick=function(){prepareCrmLeads(true)};
   var rs=$('#reset');if(rs)rs.onclick=function(){if(rs.getAttribute('data-s')){S={profile:S.profile,leads:[],log:[]};save();render()}else{rs.setAttribute('data-s',1);rs.textContent='Tap again to clear'}};
 }
+function csvCell(value){
+  var text=Array.isArray(value)?value.join('; '):String(value??'');
+  if(/^[\s]*[=+\-@]/.test(text)&&!/^\+[0-9][0-9 ()-]*$/.test(text))text="'"+text;
+  return '"'+text.replace(/"/g,'""')+'"';
+}
+function buildCrmCsv(leads){
+  return 'Name,Business,Country,Email,Phone,Source,Status\n'+leads.map(function(lead){
+    var source=publicUrl(lead.source)||publicUrl(lead.website);
+    if(source.length>100)source=new URL(source).origin;
+    var email=String(lead.email||'').trim(),phone=String(lead.phone||'').trim();
+    if(!/^[a-z0-9._%][a-z0-9._%+-]*@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)||email.length>254)email='';
+    if(!/^\+?[0-9(][0-9 ().-]*$/.test(phone)||!/^\d{5,20}$/.test(phone.replace(/\D/g,''))||phone.length>40)phone='';
+    if(phone)phone=(phone.startsWith('+')?'+':'')+phone.replace(/\D/g,'');
+    return [lead.name.slice(0,199),lead.name.slice(0,199),String(lead.country||'').slice(0,99),email,phone,source.length<=100&&source||'SalesMitra','New'].map(csvCell).join(',');
+  }).join('\n');
+}
+function prepareCrmLeads(openPreview){
+  var leads=S.profile?.foreignOnly?S.leads.filter(isForeignLead):S.leads;
+  if(!leads.length){toast('No leads for this profile');return}
+  if(leads.length>500){toast('Campaign Manager accepts up to 500 leads at a time. Use Export CSV for the full list.');return}
+  var csv=buildCrmCsv(leads);
+  if(!openPreview){downloadCSV(csv,'salesmitra-crm-leads.csv');return}
+  try{
+    sessionStorage.setItem('aarohan.salesmitra.crm-import.v1',csv);
+    location.assign('campaign-manager.html#salesmitra-import');
+  }catch(e){toast('Could not open the CRM preview. Use Export CRM CSV instead.')}
+}
+function downloadCSV(csv,filename){
+  var a=document.createElement('a'),url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+  a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url)},1000);
+}
 function exportCSV(){
-  var cols=['name','type','city','website','email','phone','rating','stage','status','signals','emailSubject','emailBody','research','source'];
-  var c=function(v){v=Array.isArray(v)?v.join('; '):String(v==null?'':v);return '"'+v.replace(/"/g,'""')+'"'};
-  var csv=cols.join(',')+'\n'+S.leads.map(function(l){return cols.map(function(k){return c(l[k])}).join(',')}).join('\n');
-  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download='salesmitra-leads.csv';document.body.appendChild(a);a.click();a.remove();
+  var cols=['name','type','city','country','website','email','phone','rating','stage','status','signals','emailSubject','emailBody','research','source'];
+  var csv=cols.join(',')+'\n'+S.leads.map(function(l){return cols.map(function(k){return csvCell(l[k])}).join(',')}).join('\n');
+  downloadCSV(csv,'salesmitra-leads.csv');
 }
 render();
 })();
