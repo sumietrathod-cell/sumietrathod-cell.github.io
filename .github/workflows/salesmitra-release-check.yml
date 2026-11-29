@@ -47,6 +47,7 @@ jobs:
                 const url = new URL(route.request().url());
                 if (url.origin === base) return route.continue();
                 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey,authorization,content-type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' };
+                if (url.hostname === 'formspree.io') return route.fulfill({ headers, json: { ok: true } });
                 if (!url.hostname.endsWith('.supabase.co')) return route.abort();
                 if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
                 if (url.pathname === '/auth/v1/token') {
@@ -62,6 +63,10 @@ jobs:
                 return route.fulfill({ headers, json: [] });
               });
               await page.goto(base + '/salesmitra.html');
+              await page.locator('#at-n').fill('Synthetic SalesMitra QA');
+              await page.locator('#at-c').fill('qa@example.invalid');
+              await page.locator('#at-go').click();
+              await page.locator('.at-o').waitFor({ state: 'hidden' });
               await page.locator('#aarohan-profile').click();
               assert.equal(await page.locator('[name=n]').inputValue(), '5');
               assert.equal(await page.locator('[name=foreignOnly]').isChecked(), true);
