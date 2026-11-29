@@ -1,0 +1,96 @@
+name: SalesMitra lead release checks
+on:
+  pull_request:
+    paths:
+      - 'salesmitra.html'
+      - 'campaign-manager.html'
+      - 'tests/salesmitra-lead-agent.test.mjs'
+      - '.github/workflows/salesmitra-release-check.yml'
+permissions:
+  contents: read
+jobs:
+  salesmitra-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run lead and CRM unit tests
+        run: node --test tests/salesmitra-lead-agent.test.mjs tests/live-crm-*.test.mjs
+      - name: Verify SalesMitra to CRM on mobile and desktop with synthetic leads
+        shell: bash
+        run: |
+          npm install --prefix /tmp/salesmitra-qa --no-save --ignore-scripts playwright@1.56.1
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/salesmitra-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/salesmitra.html -o /dev/null && break; sleep 1; done
+          cat > /tmp/salesmitra-qa/check.mjs <<'NODE'
+          import assert from 'node:assert/strict';
+          import { chromium } from 'playwright';
+
+          const base = 'http://127.0.0.1:8765';
+          const browser = await chromium.launch({ headless: true, channel: 'chrome' });
+          const synthetic = ['United Kingdom', 'Singapore', 'United States', 'United Arab Emirates', 'Germany']
+            .map((country, index) => ({
+              name: 'Synthetic business ' + (index + 1), country, source: 'https://example.invalid/contact',
+            }));
+          try {
+            for (const width of [390, 1280]) {
+              const page = await browser.newPage({ viewport: { width, height: 844 } });
+              const errors = [];
+              const imports = [];
+              page.on('pageerror', (error) => errors.push(error.message));
+              await page.route('**/*', async (route) => {
+                const url = new URL(route.request().url());
+                if (url.origin === base) return route.continue();
+                const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey,authorization,content-type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' };
+                if (!url.hostname.endsWith('.supabase.co')) return route.abort();
+                if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+                if (url.pathname === '/auth/v1/token') {
+                  return route.fulfill({ headers, json: {
+                    access_token: 'synthetic-admin', expires_in: 3600,
+                    user: { id: 'synthetic-admin', app_metadata: { campaign_manager_role: 'admin' } },
+                  } });
+                }
+                if (url.pathname === '/rest/v1/rpc/campaign_import_leads') {
+                  imports.push(route.request().postDataJSON().entries);
+                  return route.fulfill({ headers, json: { inserted: imports.at(-1).length, duplicates: 0 } });
+                }
+                return route.fulfill({ headers, json: [] });
+              });
+              await page.goto(base + '/salesmitra.html');
+              await page.locator('#aarohan-profile').click();
+              assert.equal(await page.locator('[name=n]').inputValue(), '5');
+              assert.equal(await page.locator('[name=foreignOnly]').isChecked(), true);
+              await page.locator('#tf button[type=submit]').click();
+              await page.locator('#paste').fill(JSON.stringify([...synthetic, { name: 'Synthetic India', country: 'India' }]));
+              await page.locator('#imp').click();
+              await page.locator('#impMsg').getByText(/5 leads added.*1 excluded/).waitFor();
+              await page.getByRole('button', { name: 'Today', exact: true }).click();
+              assert.equal(await page.locator('#view [data-o]').count(), 5);
+              assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+              await page.locator('#crm-review').click();
+              await page.waitForURL('**/campaign-manager.html#salesmitra-import');
+              await page.locator('#email').fill('admin@example.invalid');
+              await page.locator('#password').fill('synthetic-password');
+              await page.locator('#submit').click();
+              await page.locator('#review-salesmitra-leads').click();
+              await page.locator('#import-count').getByText(/Valid rows: 5/).waitFor();
+              assert.equal(await page.locator('#import-list li').count(), 5);
+              assert.equal(imports.length, 0);
+              assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+              await page.locator('#import-submit').click();
+              await page.locator('#lead-feedback').getByText(/5 saved/).waitFor();
+              assert.deepEqual(imports.flat().map((lead) => lead.country), synthetic.map((lead) => lead.country));
+              assert.deepEqual(errors, []);
+              await page.close();
+              console.log(width + ' px: search profile, lead filtering, CRM preview and explicit import passed');
+            }
+          } finally {
+            await browser.close();
+          }
+          NODE
+          node /tmp/salesmitra-qa/check.mjs
