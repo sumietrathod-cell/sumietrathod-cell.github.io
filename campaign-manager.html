@@ -197,6 +197,24 @@ summary { cursor: pointer; color: #86e6d1; }
     </form>
     <div id="work-lead" hidden>
       <div id="lead-follow-up-draft"></div>
+      <section id="call-permission-panel" hidden aria-labelledby="call-permission-heading">
+        <h3 id="call-permission-heading">Sales call permission</h3>
+        <p id="call-permission-status" role="status"></p>
+        <p id="call-permission-evidence"></p>
+        <form id="call-permission-form" hidden>
+          <label>Permission
+            <select name="permission" required>
+              <option value="">Select permission</option>
+              <option value="allowed">Permission confirmed</option>
+              <option value="do_not_call">Do not call</option>
+            </select>
+          </label>
+          <label>Contact's instruction or consent source
+            <input name="evidence" maxlength="300" required>
+          </label>
+          <button>Save call permission</button>
+        </form>
+      </section>
       <form id="campaign-enrol"><label>Active campaign<select name="campaign" required></select></label><button>Enrol lead</button></form>
       <form id="appointment-add"><label>Appointment time (India)<input name="when" type="datetime-local" required></label><label>Purpose<input name="purpose" maxlength="160" required></label><button>Book appointment</button></form>
       <h3>Contact history</h3><form id="log-contact"><label>Contact method<select name="channel"><option>Phone</option><option>Email</option><option>WhatsApp</option><option>Meeting</option></select></label><label>What happened?<textarea name="outcome" required maxlength="1000"></textarea></label><button>Save contact note</button></form><ul id="contact-history" class="list"></ul>
@@ -1126,6 +1144,7 @@ async function openLead(id, refreshed = false) {
     document.getElementById('lead-follow-up-draft').replaceChildren(replyDraftControl('follow',lead.id));
     workLead.hidden=false;
     showSalesCallHandoff(lead);
+    loadCallPermission(lead.id, token, version);
     loadContactHistory(id,token);
     leadTitle.textContent = lead.name;
     renderLeadDetails(lead);
@@ -1458,6 +1477,7 @@ function resetWorkLead(){
   appointmentForm.reset();
   workLeadStatus.textContent='';
   showSalesCallHandoff();
+  resetCallPermission();
 }
 async function refreshWork(){
   const token=accessToken, version=++workVersion;
@@ -1602,6 +1622,95 @@ salesCallButton.addEventListener('click', async () => {
   } finally {
     savingSalesCall = false;
     salesCallButton.disabled = false;
+  }
+});
+
+const callPermissionPanel = byWorkId('call-permission-panel');
+const callPermissionForm = byWorkId('call-permission-form');
+const callPermissionStatus = byWorkId('call-permission-status');
+const callPermissionEvidence = byWorkId('call-permission-evidence');
+const callPermissionButton = callPermissionForm.querySelector('button');
+let callPermissionContext;
+
+function resetCallPermission() {
+  callPermissionContext = undefined;
+  callPermissionPanel.hidden = true;
+  callPermissionForm.hidden = true;
+  callPermissionForm.reset();
+  callPermissionButton.disabled = false;
+  callPermissionStatus.textContent = '';
+  callPermissionEvidence.textContent = '';
+}
+
+function isCurrentCallPermission({ leadId, token, version }) {
+  return adminSession && accessToken === token && activeLeadId === leadId && detailRequest === version;
+}
+
+function showCallPermission(context, record, notice = '') {
+  callPermissionContext = record?.available ? { ...context, record } : undefined;
+  callPermissionForm.hidden = !callPermissionContext;
+  if (!callPermissionContext) {
+    callPermissionStatus.textContent = 'A phone number with a country calling code is required.';
+    callPermissionEvidence.textContent = '';
+    return;
+  }
+  const labels = {
+    allowed: 'Permission confirmed.',
+    do_not_call: 'Do not call.',
+    unconfirmed: 'Permission unconfirmed.',
+  };
+  callPermissionStatus.textContent = notice + labels[record.permission];
+  callPermissionEvidence.textContent = record.evidence || '';
+  callPermissionForm.reset();
+}
+
+async function loadCallPermission(leadId, token, version, notice = '') {
+  const context = { leadId, token, version };
+  if (!isCurrentCallPermission(context)) return;
+  resetCallPermission();
+  callPermissionPanel.hidden = false;
+  callPermissionStatus.textContent = 'Loading permission…';
+  try {
+    const record = await request('/rest/v1/rpc/campaign_call_permission', {
+      method: 'POST', body: JSON.stringify({ lead_id: leadId }),
+    }, token);
+    if (isCurrentCallPermission(context)) showCallPermission(context, record, notice);
+  } catch {
+    if (isCurrentCallPermission(context)) callPermissionStatus.textContent = 'Could not load call permission. Refresh details to try again.';
+  }
+}
+
+callPermissionForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const context = callPermissionContext;
+  if (!context || !isCurrentCallPermission(context) || callPermissionButton.disabled) return;
+  const evidence = callPermissionForm.elements.evidence.value.trim();
+  if (!evidence) {
+    callPermissionStatus.textContent = 'Enter the contact’s instruction or consent source.';
+    return;
+  }
+  callPermissionButton.disabled = true;
+  try {
+    const record = await request('/rest/v1/rpc/campaign_call_permission', {
+      method: 'POST', body: JSON.stringify({
+        lead_id: context.leadId,
+        expected_phone: context.record.phone,
+        expected_revision: context.record.revision,
+        next_permission: callPermissionForm.elements.permission.value,
+        permission_evidence: evidence,
+      }),
+    }, context.token);
+    if (!isCurrentCallPermission(context)) return;
+    if (record?.conflict || !record?.available) {
+      await loadCallPermission(context.leadId, context.token, context.version,
+        'Permission or phone number changed. Review the latest record. ');
+      return;
+    }
+    showCallPermission(context, record, 'Saved. ');
+  } catch {
+    if (isCurrentCallPermission(context)) callPermissionStatus.textContent = 'Could not save call permission. Refresh details to check the latest record.';
+  } finally {
+    if (isCurrentCallPermission(context)) callPermissionButton.disabled = false;
   }
 });
 </script>
