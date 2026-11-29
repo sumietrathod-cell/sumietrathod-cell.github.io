@@ -153,10 +153,11 @@ summary { cursor: pointer; color: #86e6d1; }
         <button type="submit">Save lead</button>
       </form>
     </details>
-    <details>
+    <details id="salesmitra-import">
       <summary>Import CSV</summary>
       <form id="import-leads" method="post">
-        <label>CSV file<input id="lead-file" type="file" accept=".csv,text/csv" required></label>
+        <label>CSV file<input id="lead-file" type="file" accept=".csv,text/csv"></label>
+        <button type="button" id="review-salesmitra-leads">Load SalesMitra leads</button>
         <p>Use a header row with Name. Optional columns are Business, Country, Email, Phone, Source and Status. Import up to 500 rows at once.</p>
         <div id="import-preview" hidden>
           <p id="import-count"></p>
@@ -1314,6 +1315,16 @@ function resetImport() {
   importList.replaceChildren();
 }
 
+function showImportPreview(raw) {
+  pendingLeads = parseLeadCsv(raw);
+  importCount.textContent = 'Valid rows: ' + pendingLeads.length + '. Showing the first ' + Math.min(12, pendingLeads.length) + '.';
+  renderRows(importList, pendingLeads.slice(0, 12).map(lead => ({
+    title: lead.name, detail: [lead.company, lead.country, lead.email, lead.phone].filter(Boolean).join(' · '),
+  })), '');
+  importPreview.hidden = false;
+  importSubmit.disabled = false;
+}
+
 leadFile.addEventListener('change', async () => {
   resetImport();
   leadFeedback.textContent = '';
@@ -1323,13 +1334,27 @@ leadFile.addEventListener('change', async () => {
     if (file.size > 1000000) throw new Error('Choose a CSV file smaller than 1 MB.');
     const raw = await file.text();
     if (file !== leadFile.files[0] || leadTools.hidden) return;
-    pendingLeads = parseLeadCsv(raw);
-    importCount.textContent = 'Valid rows · ' + pendingLeads.length + '. Showing the first ' + Math.min(12, pendingLeads.length) + '.';
-    renderRows(importList, pendingLeads.slice(0, 12).map(lead => ({
-      title: lead.name, detail: [lead.company, lead.country, lead.email, lead.phone].filter(Boolean).join(' · '),
-    })), '');
-    importPreview.hidden = false;
-    importSubmit.disabled = false;
+    showImportPreview(raw);
+  } catch (error) {
+    leadFeedback.textContent = error.message;
+  }
+});
+
+document.querySelector('#salesmitra-import').open = location.hash === '#salesmitra-import';
+document.querySelector('#review-salesmitra-leads').addEventListener('click', () => {
+  if (!adminSession || !accessToken || leadTools.hidden || savingLeads) return;
+  const key = 'aarohan.salesmitra.crm-import.v1';
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) {
+      leadFeedback.textContent = 'Open Campaign Manager from SalesMitra in this tab to review leads.';
+      return;
+    }
+    leadFile.value = '';
+    resetImport();
+    showImportPreview(raw);
+    sessionStorage.removeItem(key);
+    leadFeedback.textContent = 'Review the SalesMitra preview and select Import leads to save it.';
   } catch (error) {
     leadFeedback.textContent = error.message;
   }
