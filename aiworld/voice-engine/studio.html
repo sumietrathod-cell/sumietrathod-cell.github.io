@@ -19,6 +19,7 @@
   button, .download { display: inline-block; margin-top: .75rem; padding: .6rem 1rem; border: 0; border-radius: .4rem; background: #a5e9c6; color: #10221a; font-weight: 700; }
   button[type=button] { background: transparent; border: 1px solid #6f8980; color: inherit; }
   button:disabled { opacity: .65; }
+  #preview-field[hidden], #stop-preview[hidden] { display: none; }
   .recording { margin-top: .75rem; padding: .85rem; border: 1px solid #49635a; border-radius: .6rem; }
   .recording h3 { margin: 0 0 .5rem; }
   audio { width: 100%; }
@@ -54,7 +55,11 @@
     </div>
     <label for="text">Narration script</label>
     <textarea id="text" name="text" rows="5" minlength="1" maxlength="500" required></textarea>
+    <label id="preview-field" hidden>
+      <input id="progressive-preview" type="checkbox"> Play while generating
+    </label>
     <button type="submit" disabled>Generate narration</button>
+    <button type="button" id="stop-preview" hidden>Stop preview</button>
     <button type="button" id="sample">Load sample script</button>
     <button type="button" id="insert-pause">Insert 0.55-second pause</button>
   </form>
@@ -72,6 +77,9 @@
   const voice = form.elements.voice;
   const voiceSpeed = document.querySelector('#voice-speed');
   const pace = form.elements.pace;
+  const previewField = document.querySelector('#preview-field');
+  const progressivePreview = document.querySelector('#progressive-preview');
+  const stopPreview = document.querySelector('#stop-preview');
   const delivery = form.elements.delivery;
   const deliveryField = document.querySelector('#delivery-field');
   const pauseButton = document.querySelector('#insert-pause');
@@ -86,6 +94,7 @@
   };
   const recent = [];
   let catalog;
+  let activePreview;
 
   sampleButton.addEventListener('click', () => {
     form.elements.text.value = samples[language.value];
@@ -116,6 +125,7 @@
     audio.src = url;
     audio.setAttribute('aria-label', heading.textContent);
     audio.addEventListener('play', () => {
+      stopActivePreview();
       recent.forEach(recording => {
         if (recording.audio !== audio) recording.audio.pause();
       });
@@ -149,6 +159,7 @@
     pace.disabled = paceField.hidden;
     deliveryField.hidden = !paceField.hidden;
     delivery.disabled = deliveryField.hidden;
+    previewField.hidden = !window.AudioContext;
     voiceSpeed.textContent = paceField.hidden
       ? 'Expressive narration. New scripts can take several minutes on a CPU.'
       : 'Fast Gujarati preview. The first request loads the model.';
@@ -170,24 +181,128 @@
 
   loadVoices();
 
+  function previewParts(text) {
+    const paragraphs = text.trim().split(/\s*\[pause\]\s*/);
+    if (paragraphs.length > 7) throw new Error('Use up to six explicit pauses.');
+    return paragraphs.flatMap(paragraph => {
+      const value = paragraph.trim();
+      const style = value.match(/^\[(warm|neutral|reassuring)\]/);
+      const spoken = style ? value.slice(style[0].length).trim() : value;
+      if (!spoken) throw new Error('Put spoken text on both sides of a pause.');
+      if (/\[(warm|neutral|reassuring)\]/.test(spoken)) {
+        throw new Error('Put one delivery marker at the beginning of a phrase, after any pause.');
+      }
+      const sentences = spoken.split(/(?<=[.!?\u0964])\s+/u);
+      return sentences.map((sentence, index) => ({
+        sentence: style ? style[0] + ' ' + sentence : sentence,
+        pause: index === sentences.length - 1 ? 0.55 : 0.15
+      }));
+    });
+  }
+
+  async function requestRecording(narration, signal) {
+    const result = await fetch('/api/narration', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(narration),
+      signal
+    });
+    if (!result.ok) throw new Error((await result.json()).error);
+    return result.blob();
+  }
+
+  function stopActivePreview() {
+    if (!activePreview) return;
+    activePreview.controller.abort();
+    activePreview.context.close().catch(() => {});
+    activePreview = undefined;
+    stopPreview.hidden = true;
+  }
+
+  stopPreview.addEventListener('click', stopActivePreview);
+
+  function combinedWav(clips, rate) {
+    const frames = clips.reduce((total, clip) => total + clip.buffer.length + clip.silence, 0);
+    const wav = new DataView(new ArrayBuffer(44 + frames * 2));
+    const writeLabel = (offset, label) => {
+      for (let i = 0; i < label.length; i++) wav.setUint8(offset + i, label.charCodeAt(i));
+    };
+    writeLabel(0, 'RIFF');
+    wav.setUint32(4, wav.byteLength - 8, true);
+    writeLabel(8, 'WAVEfmt ');
+    wav.setUint32(16, 16, true);
+    wav.setUint16(20, 1, true);
+    wav.setUint16(22, 1, true);
+    wav.setUint32(24, rate, true);
+    wav.setUint32(28, rate * 2, true);
+    wav.setUint16(32, 2, true);
+    wav.setUint16(34, 16, true);
+    writeLabel(36, 'data');
+    wav.setUint32(40, frames * 2, true);
+    let offset = 44;
+    for (const clip of clips) {
+      for (const sample of clip.buffer.getChannelData(0)) {
+        wav.setInt16(offset, Math.round(Math.max(-1, Math.min(1, sample)) * 32767), true);
+        offset += 2;
+      }
+      offset += clip.silence * 2;
+    }
+    return new Blob([wav], {type: 'audio/wav'});
+  }
+
+  async function playWhileGenerating(narration) {
+    const parts = previewParts(narration.text);
+    const context = new AudioContext({sampleRate: narration.voice === 'Aarohi' ? 24000 : 44100});
+    const controller = new AbortController();
+    const preview = {context, controller};
+    activePreview = preview;
+    stopPreview.hidden = false;
+    const clips = [];
+    let nextTime = 0;
+    let lastSource;
+    try {
+      await context.resume();
+      for (const [index, part] of parts.entries()) {
+        const wav = await requestRecording({...narration, text: part.sentence}, controller.signal);
+        const buffer = await context.decodeAudioData(await wav.arrayBuffer());
+        if (controller.signal.aborted) throw new DOMException('Preview stopped.', 'AbortError');
+        const gap = index === parts.length - 1 ? 0 : part.pause;
+        clips.push({buffer, silence: Math.round(gap * context.sampleRate)});
+        lastSource = context.createBufferSource();
+        lastSource.buffer = buffer;
+        lastSource.connect(context.destination);
+        const start = Math.max(nextTime, context.currentTime + 0.025);
+        if (index === parts.length - 1) {
+          lastSource.onended = () => {
+            if (activePreview === preview) stopActivePreview();
+          };
+        }
+        lastSource.start(start);
+        nextTime = start + buffer.duration + gap;
+        status.textContent = 'Playing preview while generating the WAV.';
+      }
+      return combinedWav(clips, context.sampleRate);
+    } catch (error) {
+      if (activePreview === preview) stopActivePreview();
+      throw error;
+    }
+  }
+
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const narration = Object.fromEntries(new FormData(form));
+    const playPreview = !previewField.hidden && progressivePreview.checked;
+    stopActivePreview();
     recent.forEach(recording => recording.audio.pause());
     button.disabled = sampleButton.disabled = pauseButton.disabled = language.disabled =
       voice.disabled = pace.disabled = delivery.disabled = true;
     status.textContent = 'Generating on this computer. This may take a few minutes.';
     try {
-      const result = await fetch('/api/narration', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(narration)
-      });
-      if (!result.ok) throw new Error((await result.json()).error);
-      addRecording(await result.blob(), narration);
+      const recording = playPreview ? await playWhileGenerating(narration) : await requestRecording(narration);
+      addRecording(recording, narration);
       status.textContent = 'Narration ready with ' + narration.voice + '.';
     } catch (error) {
-      status.textContent = error.message || 'Unable to generate narration.';
+      status.textContent = error.name === 'AbortError' ? 'Preview stopped.' : error.message || 'Unable to generate narration.';
     } finally {
       button.disabled = sampleButton.disabled = pauseButton.disabled = language.disabled = voice.disabled = false;
       showVoiceSettings();
