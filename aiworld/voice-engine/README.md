@@ -77,3 +77,10 @@ pronunciation glossary for the company name, Aarohi, CRM, RPA and WhatsApp.
 The local Gujarati voice uses Sulabh Katiyar's [Indic Tiny TTS: Gujarati](https://huggingface.co/sulabhkatiyar/indic-tiny-tts-gujarati) acoustic weights under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), trained on AI4Bharat's [Rasa dataset](https://huggingface.co/datasets/ai4bharat/Rasa). Its [Vocos vocoder](https://huggingface.co/charactr/vocos-mel-24khz) is provided under MIT. Review the Gujarati model's third-party notices for the runtime and optional romanized-input data before distributing them.
 
 The expressive voices use [Indic Parler-TTS](https://huggingface.co/ai4bharat/indic-parler-tts) by AI4Bharat and the Hugging Face audio team, listed under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). Follow the model access conditions and preserve applicable licenses and notices when distributing model files.
+
+## Repeating short responses
+
+The studio keeps up to 12 short recordings in memory until it closes. The
+expressive worker also reuses up to 16 short phrases with the same language,
+voice and delivery. New phrases still require model inference. No recordings
+from these caches are written to disk.

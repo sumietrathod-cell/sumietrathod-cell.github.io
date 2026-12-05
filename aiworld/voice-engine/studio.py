@@ -1,6 +1,7 @@
 """Serve the offline AAROHAN voice studio on the loopback interface."""
 
 import argparse
+from functools import lru_cache
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
@@ -19,6 +20,10 @@ ROOT = Path(__file__).resolve().parent
 MAX_REQUEST_BYTES = 4096
 LIGHTWEIGHT_GUJARATI_VOICE = "Aarohi"
 PACE_SPEEDS = {"standard": 1.0, "relaxed": 0.90}
+MAX_CACHED_SCRIPT_CHARS = 160
+MAX_CACHED_RECORDINGS = 12
+MAX_CACHED_PHRASE_CHARS = 80
+MAX_CACHED_PHRASES = 16
 
 
 def wav_bytes(audio, rate):
@@ -31,6 +36,10 @@ def wav_bytes(audio, rate):
 
 
 def run_parler_worker(connection):
+    @lru_cache(maxsize=MAX_CACHED_PHRASES)
+    def cached_phrase(text, language, voice, style):
+        return generate_parler(text, language, offline=True, voice=voice, delivery=style)
+
     with connection:
         while True:
             try:
@@ -38,10 +47,12 @@ def run_parler_worker(connection):
             except EOFError:
                 return
             try:
-                audio, rate = render_with_pauses(
-                    segments,
-                    lambda text, style: generate_parler(text, language, offline=True, voice=voice, delivery=style),
-                )
+                def synthesize_phrase(text, style):
+                    if len(text) <= MAX_CACHED_PHRASE_CHARS:
+                        return cached_phrase(text, language, voice, style)
+                    return generate_parler(text, language, offline=True, voice=voice, delivery=style)
+
+                audio, rate = render_with_pauses(segments, synthesize_phrase)
                 output = wav_bytes(audio, rate)
             except Exception:
                 print_exc()
@@ -102,6 +113,7 @@ class StudioServer(ThreadingHTTPServer):
         self.origin = f"http://{self.host}"
         self.gujarati_model = gujarati_model
         self.generation_lock = Lock()
+        self.cached_narration = lru_cache(maxsize=MAX_CACHED_RECORDINGS)(self.synthesize)
 
     def voices(self, language):
         voices = parler_speakers(language)
@@ -110,6 +122,11 @@ class StudioServer(ThreadingHTTPServer):
         return voices
 
     def generate(self, segments, language, voice, pace="standard"):
+        if sum(len(text) for text, _style in segments) <= MAX_CACHED_SCRIPT_CHARS:
+            return self.cached_narration(tuple(segments), language, voice, pace)
+        return self.synthesize(segments, language, voice, pace)
+
+    def synthesize(self, segments, language, voice, pace):
         if voice == LIGHTWEIGHT_GUJARATI_VOICE:
             issues = gujarati_model_issues(self.gujarati_model)
             if issues:
@@ -123,6 +140,8 @@ class StudioServer(ThreadingHTTPServer):
     def server_close(self):
         super().server_close()
         self.parler_worker.close()
+        if hasattr(self, "cached_narration"):
+            self.cached_narration.cache_clear()
 
 
 class StudioHandler(BaseHTTPRequestHandler):

@@ -34,7 +34,8 @@
       <option value="en">English</option>
     </select>
     <label for="voice">Voice</label>
-    <select id="voice" name="voice" required disabled></select>
+    <select id="voice" name="voice" aria-describedby="voice-speed" required disabled></select>
+    <p id="voice-speed"></p>
     <div id="pace-field" hidden>
       <label for="pace">Speaking pace</label>
       <select id="pace" name="pace" disabled>
@@ -69,6 +70,7 @@
   const sampleButton = document.querySelector('#sample');
   const language = form.elements.language;
   const voice = form.elements.voice;
+  const voiceSpeed = document.querySelector('#voice-speed');
   const pace = form.elements.pace;
   const delivery = form.elements.delivery;
   const deliveryField = document.querySelector('#delivery-field');
@@ -147,6 +149,9 @@
     pace.disabled = paceField.hidden;
     deliveryField.hidden = !paceField.hidden;
     delivery.disabled = deliveryField.hidden;
+    voiceSpeed.textContent = paceField.hidden
+      ? 'Expressive narration. New scripts can take several minutes on a CPU.'
+      : 'Fast Gujarati preview. The first request loads the model.';
   }
 
   async function loadVoices() {
