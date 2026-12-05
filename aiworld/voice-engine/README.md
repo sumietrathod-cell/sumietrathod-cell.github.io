@@ -55,3 +55,7 @@ and an optional `voice` ID. Omitting `voice` selects the first voice in the
 catalog for that language. The API returns `audio/wav` or a JSON error and runs
 one generation at a time. It uses installed models and keeps request and response
 audio data in memory. The server listens on loopback for local narration tests.
+
+The lightweight Gujarati Aarohi voice also accepts an optional `pace` of
+`standard` or `relaxed`. The studio labels both recordings so you can compare
+the same script at the two speaking rates.

@@ -18,6 +18,7 @@ from generate import (
 ROOT = Path(__file__).resolve().parent
 MAX_REQUEST_BYTES = 4096
 LIGHTWEIGHT_GUJARATI_VOICE = "Aarohi"
+PACE_SPEEDS = {"standard": 1.0, "relaxed": 0.90}
 
 
 def wav_bytes(audio, rate):
@@ -105,12 +106,12 @@ class StudioServer(ThreadingHTTPServer):
             return (LIGHTWEIGHT_GUJARATI_VOICE, *voices)
         return voices
 
-    def generate(self, text, language, voice):
+    def generate(self, text, language, voice, pace="standard"):
         if voice == LIGHTWEIGHT_GUJARATI_VOICE:
             issues = gujarati_model_issues(self.gujarati_model)
             if issues:
                 raise ValueError(" ".join(issues))
-            return wav_bytes(*generate_gujarati(self.gujarati_model, text))
+            return wav_bytes(*generate_gujarati(self.gujarati_model, text, speed=PACE_SPEEDS[pace]))
         return self.parler_worker.generate(text, language, voice)
 
     def server_close(self):
@@ -174,11 +175,19 @@ class StudioHandler(BaseHTTPRequestHandler):
         if voice not in voices:
             self.json_response(HTTPStatus.BAD_REQUEST, {"error": "Choose a voice for the selected language."})
             return
+        pace = data.get("pace", "standard")
+        if (
+            not isinstance(pace, str)
+            or pace not in PACE_SPEEDS
+            or (pace != "standard" and voice != LIGHTWEIGHT_GUJARATI_VOICE)
+        ):
+            self.json_response(HTTPStatus.BAD_REQUEST, {"error": "Choose a pace supported by the selected voice."})
+            return
         if not self.server.generation_lock.acquire(blocking=False):
             self.json_response(HTTPStatus.CONFLICT, {"error": "A narration is still generating. Try again when it finishes."})
             return
         try:
-            audio = self.server.generate(text, language, voice)
+            audio = self.server.generate(text, language, voice, pace)
         except TimeoutError:
             self.json_response(HTTPStatus.GATEWAY_TIMEOUT, {"error": "Generation timed out. Try a shorter script."})
         except (EOFError, OSError, ValueError, ImportError, RuntimeError):

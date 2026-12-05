@@ -35,6 +35,13 @@
     </select>
     <label for="voice">Voice</label>
     <select id="voice" name="voice" required disabled></select>
+    <div id="pace-field" hidden>
+      <label for="pace">Speaking pace</label>
+      <select id="pace" name="pace" disabled>
+        <option value="standard">Standard</option>
+        <option value="relaxed">Relaxed</option>
+      </select>
+    </div>
     <label for="text">Narration script</label>
     <textarea id="text" name="text" rows="5" minlength="1" maxlength="500" required></textarea>
     <button type="submit" disabled>Generate narration</button>
@@ -52,6 +59,8 @@
   const sampleButton = document.querySelector('#sample');
   const language = form.elements.language;
   const voice = form.elements.voice;
+  const pace = form.elements.pace;
+  const paceField = document.querySelector('#pace-field');
   const status = document.querySelector('#status');
   const comparison = document.querySelector('#comparison');
   const recordings = document.querySelector('#recordings');
@@ -73,7 +82,8 @@
     const card = document.createElement('article');
     card.className = 'recording';
     const heading = document.createElement('h3');
-    heading.textContent = narration.voice + ' � ' + language.selectedOptions[0].text;
+    const paceLabel = narration.pace ? ' � ' + pace.selectedOptions[0].text : '';
+    heading.textContent = narration.voice + ' � ' + language.selectedOptions[0].text + paceLabel;
     const audio = document.createElement('audio');
     audio.controls = true;
     audio.src = url;
@@ -86,7 +96,8 @@
     const download = document.createElement('a');
     download.className = 'download';
     download.href = url;
-    download.download = 'aarohi-' + narration.language + '-' + narration.voice.toLowerCase() + '.wav';
+    const paceSuffix = narration.pace ? '-' + narration.pace : '';
+    download.download = 'aarohi-' + narration.language + '-' + narration.voice.toLowerCase() + paceSuffix + '.wav';
     download.textContent = 'Download WAV';
     download.setAttribute('aria-label', 'Download WAV for ' + heading.textContent);
     card.append(heading, audio, download);
@@ -103,6 +114,12 @@
 
   function showVoices() {
     voice.replaceChildren(...catalog[language.value].map(name => new Option(name, name)));
+    showPace();
+  }
+
+  function showPace() {
+    paceField.hidden = voice.value !== 'Aarohi';
+    pace.disabled = paceField.hidden;
   }
 
   async function loadVoices() {
@@ -112,6 +129,7 @@
       catalog = await response.json();
       showVoices();
       language.addEventListener('change', showVoices);
+      voice.addEventListener('change', showPace);
       voice.disabled = button.disabled = false;
     } catch {
       status.textContent = 'Unable to load voices. Open this page from the local studio server and reload.';
@@ -124,7 +142,7 @@
     event.preventDefault();
     const narration = Object.fromEntries(new FormData(form));
     recent.forEach(recording => recording.audio.pause());
-    button.disabled = sampleButton.disabled = language.disabled = voice.disabled = true;
+    button.disabled = sampleButton.disabled = language.disabled = voice.disabled = pace.disabled = true;
     status.textContent = 'Generating on this computer. This may take a few minutes.';
     try {
       const result = await fetch('/api/narration', {
@@ -139,6 +157,7 @@
       status.textContent = error.message || 'Unable to generate narration.';
     } finally {
       button.disabled = sampleButton.disabled = language.disabled = voice.disabled = false;
+      showPace();
     }
   });
 </script>

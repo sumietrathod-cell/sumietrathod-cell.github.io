@@ -99,10 +99,10 @@ def load_gujarati_model(folder):
     return TinyTTS.from_pretrained(str(folder), device="cpu", threads=2)
 
 
-def generate_gujarati(folder, text):
+def generate_gujarati(folder, text, speed=1.0):
     model = load_gujarati_model(folder.resolve())
     print("Generating Gujarati narration...", flush=True)
-    return model.synthesize(text, voice="female"), model.sample_rate
+    return model.synthesize(text, voice="female", speed=speed), model.sample_rate
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
