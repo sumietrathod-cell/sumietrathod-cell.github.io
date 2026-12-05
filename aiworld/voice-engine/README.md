@@ -59,3 +59,8 @@ audio data in memory. The server listens on loopback for local narration tests.
 The lightweight Gujarati Aarohi voice also accepts an optional `pace` of
 `standard` or `relaxed`. The studio labels both recordings so you can compare
 the same script at the two speaking rates.
+
+Insert `[pause]` between spoken phrases to add a 0.55-second pause. The API
+accepts up to six markers per request. Indic Parler voices also support the
+optional `delivery` field, with `neutral` and `warm` presets. The warm preset
+provides a style instruction to the model. Results vary by voice and script.
