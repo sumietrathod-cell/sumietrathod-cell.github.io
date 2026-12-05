@@ -162,7 +162,7 @@
     previewField.hidden = !window.AudioContext;
     voiceSpeed.textContent = paceField.hidden
       ? 'Expressive narration. New scripts can take several minutes on a CPU.'
-      : 'Fast Gujarati preview. The first request loads the model.';
+      : 'Fast local preview. The first request in each language loads its model.';
   }
 
   async function loadVoices() {
