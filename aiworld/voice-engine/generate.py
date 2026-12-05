@@ -12,6 +12,12 @@ from pathlib import Path
 MODEL = "ai4bharat/indic-parler-tts"
 SPEAKERS = {"gu": "Neha", "hi": "Divya", "en": "Mary"}
 ALTERNATE_SPEAKERS = {"gu": "Yash", "hi": "Rohit", "en": "Thoma"}
+PAUSE_MARKER = "[pause]"
+PAUSE_SECONDS = 0.55
+DELIVERY_STYLES = {
+    "neutral": "speaks clearly in a professional, moderately paced and friendly narration.",
+    "warm": "speaks warmly and conversationally with gentle emphasis and expressive intonation.",
+}
 
 
 def parler_speakers(language):
@@ -104,6 +110,29 @@ def generate_gujarati(folder, text, speed=1.0):
     print("Generating Gujarati narration...", flush=True)
     return model.synthesize(text, voice="female", speed=speed), model.sample_rate
 
+def narration_segments(text):
+    segments = [part.strip() for part in text.split(PAUSE_MARKER)]
+    if len(segments) > 7 or not all(segments):
+        raise ValueError("Use up to six pauses, with spoken text on both sides.")
+    return segments
+
+
+def render_with_pauses(segments, synthesize):
+    if len(segments) == 1:
+        return synthesize(segments[0])
+
+    import numpy as np
+
+    pieces = []
+    for segment in segments:
+        audio, rate = synthesize(segment)
+        check_audio(audio, rate, standalone_wav=True)
+        if pieces:
+            pieces.append(np.zeros(round(rate * PAUSE_SECONDS), dtype=audio.dtype))
+        pieces.append(audio)
+    return np.concatenate(pieces), rate
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--language", choices=SPEAKERS)
@@ -189,7 +218,7 @@ def load_parler_model(offline):
     return model, tokenizer, style_tokenizer, device
 
 
-def generate_parler(text, language, offline, voice=None):
+def generate_parler(text, language, offline, voice=None, delivery="neutral"):
     import torch
 
     voice = voice or SPEAKERS[language]
@@ -197,8 +226,7 @@ def generate_parler(text, language, offline, voice=None):
         raise ValueError("The selected voice does not support this language.")
     model, tokenizer, style_tokenizer, device = load_parler_model(offline)
     gender = "female" if voice == SPEAKERS[language] else "male"
-    style = (f"{voice} is a {gender} speaker who speaks clearly in a professional, "
-             "moderately paced and friendly narration. Very clear audio.")
+    style = f"{voice} is a {gender} speaker who {DELIVERY_STYLES[delivery]} Very clear audio."
     description = style_tokenizer(style, return_tensors="pt").to(device)
     prompt = tokenizer(text, return_tensors="pt").to(device)
     print(f"Generating {language} narration with {voice}...", flush=True)
