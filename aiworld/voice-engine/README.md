@@ -92,3 +92,21 @@ one phrase at a time and plays each completed phrase while generating the next.
 The final WAV uses the scripted pauses regardless of how long synthesis takes.
 The first phrase still depends on model load and inference. Expressive voices,
 including the current Hindi and English voices, can run much slower on CPU.
+
+## Fast previews in all three languages
+
+Install the current Indic Tiny TTS runtime from the model distribution and
+pass paths to any installed lightweight models when starting Studio.
+
+```text
+python studio.py --gujarati-model /path/to/gujarati --hindi-model /path/to/hindi --english-model /path/to/english
+```
+
+Aarohi appears as a fast voice only for the languages whose models were
+configured. Expressive voices continue to use the separate Indic Parler worker.
+The lightweight Hindi model is [Indic Tiny TTS Hindi](https://huggingface.co/sulabhkatiyar/indic-tiny-tts-hindi)
+with Rasa training data from AI4Bharat. The lightweight Indian English
+benchmark uses [Indic Tiny TTS English](https://huggingface.co/sulabhkatiyar/indic-tiny-tts-english)
+and credits the [IISc SYSPIN LIMMITS dataset](https://huggingface.co/datasets/iAkashPaul/limmits-2024).
+Both model cards list CC BY 4.0. Review the English dataset and speaker rights
+before any distribution or commercial deployment.
