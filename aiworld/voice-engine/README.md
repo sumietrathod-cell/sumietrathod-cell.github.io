@@ -84,3 +84,11 @@ The studio keeps up to 12 short recordings in memory until it closes. The
 expressive worker also reuses up to 16 short phrases with the same language,
 voice and delivery. New phrases still require model inference. No recordings
 from these caches are written to disk.
+
+## Play a preview as it generates
+
+Select Play while generating for Gujarati, Hindi or English. The studio sends
+one phrase at a time and plays each completed phrase while generating the next.
+The final WAV uses the scripted pauses regardless of how long synthesis takes.
+The first phrase still depends on model load and inference. Expressive voices,
+including the current Hindi and English voices, can run much slower on CPU.
