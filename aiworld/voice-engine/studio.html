@@ -42,10 +42,18 @@
         <option value="relaxed">Relaxed</option>
       </select>
     </div>
+    <div id="delivery-field" hidden>
+      <label for="delivery">Delivery style</label>
+      <select id="delivery" name="delivery" disabled>
+        <option value="neutral">Neutral</option>
+        <option value="warm">Warm conversation</option>
+      </select>
+    </div>
     <label for="text">Narration script</label>
     <textarea id="text" name="text" rows="5" minlength="1" maxlength="500" required></textarea>
     <button type="submit" disabled>Generate narration</button>
     <button type="button" id="sample">Load sample script</button>
+    <button type="button" id="insert-pause">Insert 0.55-second pause</button>
   </form>
   <p id="status" role="status"></p>
   <section id="comparison" aria-labelledby="comparison-title" hidden>
@@ -60,13 +68,16 @@
   const language = form.elements.language;
   const voice = form.elements.voice;
   const pace = form.elements.pace;
+  const delivery = form.elements.delivery;
+  const deliveryField = document.querySelector('#delivery-field');
+  const pauseButton = document.querySelector('#insert-pause');
   const paceField = document.querySelector('#pace-field');
   const status = document.querySelector('#status');
   const comparison = document.querySelector('#comparison');
   const recordings = document.querySelector('#recordings');
   const samples = {
-    gu: '??????! ??? ????? ???. ????? ???????????? ????????? ????? ?? ?????? ??. ??? ? ??? ???? ?????? ???',
-    hi: '??????! ??? ????? ???? ???? ?????????? ???????? ???? ?? ??? ??? ???? ?? ??? ???? ??? ??? ???',
+    gu: '\u0aa8\u0aae\u0ab8\u0acd\u0aa4\u0ac7! \u0ab9\u0ac1\u0a82 \u0a86\u0ab0\u0acb\u0ab9\u0ac0 \u0a9b\u0ac1\u0a82. [pause] \u0aa4\u0aae\u0abe\u0ab0\u0ac0 \u0a8f\u0aaa\u0acb\u0a87\u0aa8\u0acd\u0a9f\u0aae\u0ac7\u0aa8\u0acd\u0a9f \u0ab6\u0ac1\u0a95\u0acd\u0ab0\u0ab5\u0abe\u0ab0\u0ac7 \u0ab8\u0ab5\u0abe\u0ab0\u0ac7 \u0aa6\u0ab8 \u0ab5\u0abe\u0a97\u0acd\u0aaf\u0ac7 \u0a9b\u0ac7. [pause] \u0ab6\u0ac1\u0a82 \u0a86 \u0ab8\u0aae\u0aaf \u0aa4\u0aae\u0aa8\u0ac7 \u0a85\u0aa8\u0ac1\u0a95\u0ac2\u0ab3 \u0a9b\u0ac7?',
+    hi: '\u0928\u092e\u0938\u094d\u0924\u0947! \u092e\u0948\u0902 \u0906\u0930\u094b\u0939\u0940 \u0939\u0942\u0901\u0964 [pause] \u0906\u092a\u0915\u0940 \u0905\u092a\u0949\u0907\u0902\u091f\u092e\u0947\u0902\u091f \u0936\u0941\u0915\u094d\u0930\u0935\u093e\u0930 \u0938\u0941\u092c\u0939 \u0926\u0938 \u092c\u091c\u0947 \u0939\u0948\u0964 [pause] \u0915\u094d\u092f\u093e \u092f\u0939 \u0938\u092e\u092f \u0906\u092a\u0915\u0947 \u0932\u093f\u090f \u0920\u0940\u0915 \u0939\u0948?',
     en: 'Hello! I am Aarohi. Your appointment is at ten on Friday morning. Does that time work for you?'
   };
   const recent = [];
@@ -77,13 +88,25 @@
     form.elements.text.focus();
   });
 
+  pauseButton.addEventListener('click', () => {
+    const script = form.elements.text;
+    const marker = ' [pause] ';
+    if (script.value.length + marker.length - (script.selectionEnd - script.selectionStart) > script.maxLength) {
+      status.textContent = 'Make space in the script before inserting a pause.';
+      return;
+    }
+    script.setRangeText(marker, script.selectionStart, script.selectionEnd, 'end');
+    script.focus();
+  });
+
   function addRecording(blob, narration) {
     const url = URL.createObjectURL(blob);
     const card = document.createElement('article');
     card.className = 'recording';
     const heading = document.createElement('h3');
-    const paceLabel = narration.pace ? ' � ' + pace.selectedOptions[0].text : '';
-    heading.textContent = narration.voice + ' � ' + language.selectedOptions[0].text + paceLabel;
+    const paceLabel = narration.pace ? ' \u00B7 ' + pace.selectedOptions[0].text : '';
+    const deliveryLabel = narration.delivery ? ' - ' + delivery.selectedOptions[0].text : '';
+    heading.textContent = narration.voice + ' \u00B7 ' + language.selectedOptions[0].text + paceLabel + deliveryLabel;
     const audio = document.createElement('audio');
     audio.controls = true;
     audio.src = url;
@@ -97,7 +120,7 @@
     download.className = 'download';
     download.href = url;
     const paceSuffix = narration.pace ? '-' + narration.pace : '';
-    download.download = 'aarohi-' + narration.language + '-' + narration.voice.toLowerCase() + paceSuffix + '.wav';
+    download.download = 'aarohi-' + narration.language + '-' + narration.voice.toLowerCase() + paceSuffix + (narration.delivery ? '-' + narration.delivery : '') + '.wav';
     download.textContent = 'Download WAV';
     download.setAttribute('aria-label', 'Download WAV for ' + heading.textContent);
     card.append(heading, audio, download);
@@ -114,12 +137,14 @@
 
   function showVoices() {
     voice.replaceChildren(...catalog[language.value].map(name => new Option(name, name)));
-    showPace();
+    showVoiceSettings();
   }
 
-  function showPace() {
+  function showVoiceSettings() {
     paceField.hidden = voice.value !== 'Aarohi';
     pace.disabled = paceField.hidden;
+    deliveryField.hidden = !paceField.hidden;
+    delivery.disabled = deliveryField.hidden;
   }
 
   async function loadVoices() {
@@ -129,7 +154,7 @@
       catalog = await response.json();
       showVoices();
       language.addEventListener('change', showVoices);
-      voice.addEventListener('change', showPace);
+      voice.addEventListener('change', showVoiceSettings);
       voice.disabled = button.disabled = false;
     } catch {
       status.textContent = 'Unable to load voices. Open this page from the local studio server and reload.';
@@ -142,7 +167,8 @@
     event.preventDefault();
     const narration = Object.fromEntries(new FormData(form));
     recent.forEach(recording => recording.audio.pause());
-    button.disabled = sampleButton.disabled = language.disabled = voice.disabled = pace.disabled = true;
+    button.disabled = sampleButton.disabled = pauseButton.disabled = language.disabled =
+      voice.disabled = pace.disabled = delivery.disabled = true;
     status.textContent = 'Generating on this computer. This may take a few minutes.';
     try {
       const result = await fetch('/api/narration', {
@@ -156,8 +182,8 @@
     } catch (error) {
       status.textContent = error.message || 'Unable to generate narration.';
     } finally {
-      button.disabled = sampleButton.disabled = language.disabled = voice.disabled = false;
-      showPace();
+      button.disabled = sampleButton.disabled = pauseButton.disabled = language.disabled = voice.disabled = false;
+      showVoiceSettings();
     }
   });
 </script>
