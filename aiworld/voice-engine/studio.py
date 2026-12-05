@@ -12,13 +12,13 @@ from traceback import print_exc
 from threading import Lock
 
 from generate import (
-    DELIVERY_STYLES, SPEAKERS, check_audio, generate_gujarati, generate_parler,
-    gujarati_model_issues, narration_segments, parler_speakers, render_with_pauses, validate,
+    DELIVERY_STYLES, SPEAKERS, check_audio, generate_local, generate_parler,
+    local_model_issues, narration_segments, parler_speakers, render_with_pauses, validate,
 )
 
 ROOT = Path(__file__).resolve().parent
 MAX_REQUEST_BYTES = 4096
-LIGHTWEIGHT_GUJARATI_VOICE = "Aarohi"
+LIGHTWEIGHT_VOICE = "Aarohi"
 PACE_SPEEDS = {"standard": 1.0, "relaxed": 0.90}
 MAX_CACHED_SCRIPT_CHARS = 160
 MAX_CACHED_RECORDINGS = 12
@@ -106,19 +106,19 @@ class ParlerWorker:
 
 
 class StudioServer(ThreadingHTTPServer):
-    def __init__(self, port, gujarati_model):
+    def __init__(self, port, gujarati_model, *, hindi_model=None, english_model=None):
         self.parler_worker = ParlerWorker()
         super().__init__(("127.0.0.1", port), StudioHandler)
         self.host = f"127.0.0.1:{self.server_port}"
         self.origin = f"http://{self.host}"
-        self.gujarati_model = gujarati_model
+        self.local_models = {"gu": gujarati_model, "hi": hindi_model, "en": english_model}
         self.generation_lock = Lock()
         self.cached_narration = lru_cache(maxsize=MAX_CACHED_RECORDINGS)(self.synthesize)
 
     def voices(self, language):
         voices = parler_speakers(language)
-        if language == "gu" and self.gujarati_model:
-            return (LIGHTWEIGHT_GUJARATI_VOICE, *voices)
+        if self.local_models[language]:
+            return (LIGHTWEIGHT_VOICE, *voices)
         return voices
 
     def generate(self, segments, language, voice, pace="standard"):
@@ -127,13 +127,14 @@ class StudioServer(ThreadingHTTPServer):
         return self.synthesize(segments, language, voice, pace)
 
     def synthesize(self, segments, language, voice, pace):
-        if voice == LIGHTWEIGHT_GUJARATI_VOICE:
-            issues = gujarati_model_issues(self.gujarati_model)
+        if voice == LIGHTWEIGHT_VOICE:
+            model = self.local_models[language]
+            issues = local_model_issues(model, language)
             if issues:
                 raise ValueError(" ".join(issues))
             return wav_bytes(*render_with_pauses(
                 segments,
-                lambda text, _style: generate_gujarati(self.gujarati_model, text, speed=PACE_SPEEDS[pace]),
+                lambda text, _style: generate_local(model, text, language, speed=PACE_SPEEDS[pace]),
             ))
         return self.parler_worker.generate(segments, language, voice)
 
@@ -204,7 +205,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         if (
             not isinstance(pace, str)
             or pace not in PACE_SPEEDS
-            or (pace != "standard" and voice != LIGHTWEIGHT_GUJARATI_VOICE)
+            or (pace != "standard" and voice != LIGHTWEIGHT_VOICE)
         ):
             self.json_response(HTTPStatus.BAD_REQUEST, {"error": "Choose a pace supported by the selected voice."})
             return
@@ -212,12 +213,12 @@ class StudioHandler(BaseHTTPRequestHandler):
         if (
             not isinstance(delivery, str)
             or delivery not in DELIVERY_STYLES
-            or (delivery != "neutral" and voice == LIGHTWEIGHT_GUJARATI_VOICE)
+            or (delivery != "neutral" and voice == LIGHTWEIGHT_VOICE)
         ):
             self.json_response(HTTPStatus.BAD_REQUEST, {"error": "Choose a delivery style supported by the selected voice."})
             return
         try:
-            segments = narration_segments(text, delivery, allow_delivery=voice != LIGHTWEIGHT_GUJARATI_VOICE)
+            segments = narration_segments(text, delivery, allow_delivery=voice != LIGHTWEIGHT_VOICE)
         except ValueError as error:
             self.json_response(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return
@@ -240,8 +241,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--gujarati-model", type=Path)
+    parser.add_argument("--hindi-model", type=Path)
+    parser.add_argument("--english-model", type=Path)
     args = parser.parse_args()
-    with StudioServer(args.port, args.gujarati_model) as server:
+    with StudioServer(
+        args.port, args.gujarati_model, hindi_model=args.hindi_model, english_model=args.english_model,
+    ) as server:
         print(f"AAROHAN Voice Studio: {server.origin}", flush=True)
         try:
             server.serve_forever()
