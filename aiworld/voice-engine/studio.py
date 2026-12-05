@@ -34,13 +34,13 @@ def run_parler_worker(connection):
     with connection:
         while True:
             try:
-                segments, language, voice, delivery = connection.recv()
+                segments, language, voice = connection.recv()
             except EOFError:
                 return
             try:
                 audio, rate = render_with_pauses(
                     segments,
-                    lambda text: generate_parler(text, language, offline=True, voice=voice, delivery=delivery),
+                    lambda text, style: generate_parler(text, language, offline=True, voice=voice, delivery=style),
                 )
                 output = wav_bytes(audio, rate)
             except Exception:
@@ -55,7 +55,7 @@ class ParlerWorker:
         self.process = None
         self.connection = None
 
-    def generate(self, segments, language, voice, delivery):
+    def generate(self, segments, language, voice):
         if self.process is None or not self.process.is_alive():
             self.close()
             context = get_context("spawn")
@@ -70,7 +70,7 @@ class ParlerWorker:
                 child.close()
             self.process, self.connection = process, connection
         try:
-            self.connection.send((segments, language, voice, delivery))
+            self.connection.send((segments, language, voice))
             if not self.connection.poll(600):
                 self.close()
                 raise TimeoutError("Narration generation timed out.")
@@ -109,16 +109,16 @@ class StudioServer(ThreadingHTTPServer):
             return (LIGHTWEIGHT_GUJARATI_VOICE, *voices)
         return voices
 
-    def generate(self, segments, language, voice, pace="standard", delivery="neutral"):
+    def generate(self, segments, language, voice, pace="standard"):
         if voice == LIGHTWEIGHT_GUJARATI_VOICE:
             issues = gujarati_model_issues(self.gujarati_model)
             if issues:
                 raise ValueError(" ".join(issues))
             return wav_bytes(*render_with_pauses(
                 segments,
-                lambda text: generate_gujarati(self.gujarati_model, text, speed=PACE_SPEEDS[pace]),
+                lambda text, _style: generate_gujarati(self.gujarati_model, text, speed=PACE_SPEEDS[pace]),
             ))
-        return self.parler_worker.generate(segments, language, voice, delivery)
+        return self.parler_worker.generate(segments, language, voice)
 
     def server_close(self):
         super().server_close()
@@ -176,11 +176,6 @@ class StudioHandler(BaseHTTPRequestHandler):
         except (KeyError, TypeError, ValueError):
             self.json_response(HTTPStatus.BAD_REQUEST, {"error": "Choose a language and enter 1-500 characters."})
             return
-        try:
-            segments = narration_segments(text)
-        except ValueError as error:
-            self.json_response(HTTPStatus.BAD_REQUEST, {"error": str(error)})
-            return
         voices = self.server.voices(language)
         voice = data.get("voice", voices[0])
         if voice not in voices:
@@ -202,11 +197,16 @@ class StudioHandler(BaseHTTPRequestHandler):
         ):
             self.json_response(HTTPStatus.BAD_REQUEST, {"error": "Choose a delivery style supported by the selected voice."})
             return
+        try:
+            segments = narration_segments(text, delivery, allow_delivery=voice != LIGHTWEIGHT_GUJARATI_VOICE)
+        except ValueError as error:
+            self.json_response(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+            return
         if not self.server.generation_lock.acquire(blocking=False):
             self.json_response(HTTPStatus.CONFLICT, {"error": "A narration is still generating. Try again when it finishes."})
             return
         try:
-            audio = self.server.generate(segments, language, voice, pace, delivery)
+            audio = self.server.generate(segments, language, voice, pace)
         except TimeoutError:
             self.json_response(HTTPStatus.GATEWAY_TIMEOUT, {"error": "Generation timed out. Try a shorter script."})
         except (EOFError, OSError, ValueError, ImportError, RuntimeError):

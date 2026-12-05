@@ -7,6 +7,7 @@ from functools import lru_cache
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 
 MODEL = "ai4bharat/indic-parler-tts"
@@ -17,7 +18,23 @@ PAUSE_SECONDS = 0.55
 DELIVERY_STYLES = {
     "neutral": "speaks clearly in a professional, moderately paced and friendly narration.",
     "warm": "speaks warmly and conversationally with gentle emphasis and expressive intonation.",
+    "reassuring": "speaks calmly and reassuringly with a gentle tone, steady rhythm and clear articulation.",
 }
+GUJARATI_PRONUNCIATIONS = {
+    "AAROHAN AI WORLD": "આરોહણ એ આઈ વર્લ્ડ",
+    "AAROHI": "આરોહી",
+    "CRM": "સી આર એમ",
+    "RPA": "આર પી એ",
+    "WHATSAPP": "વોટ્સએપ",
+}
+GUJARATI_TERMS = re.compile(
+    r"\b(?:" + "|".join(map(re.escape, GUJARATI_PRONUNCIATIONS)) + r")\b", re.IGNORECASE | re.ASCII
+)
+DELIVERY_MARKER = re.compile(r"\[([a-z]+)\]")
+
+
+def gujarati_pronunciation(text):
+    return GUJARATI_TERMS.sub(lambda match: GUJARATI_PRONUNCIATIONS[match[0].upper()], text)
 
 
 def parler_speakers(language):
@@ -108,24 +125,36 @@ def load_gujarati_model(folder):
 def generate_gujarati(folder, text, speed=1.0):
     model = load_gujarati_model(folder.resolve())
     print("Generating Gujarati narration...", flush=True)
-    return model.synthesize(text, voice="female", speed=speed), model.sample_rate
+    return model.synthesize(gujarati_pronunciation(text), voice="female", speed=speed), model.sample_rate
 
-def narration_segments(text):
+
+def narration_segments(text, default_delivery="neutral", allow_delivery=True):
     segments = [part.strip() for part in text.split(PAUSE_MARKER)]
     if len(segments) > 7 or not all(segments):
         raise ValueError("Use up to six pauses, with spoken text on both sides.")
-    return segments
+    result = []
+    for segment in segments:
+        delivery = default_delivery
+        if marker := DELIVERY_MARKER.match(segment):
+            delivery = marker[1]
+            segment = segment[marker.end():].strip()
+            if delivery not in DELIVERY_STYLES or not allow_delivery or not segment:
+                raise ValueError("Start a spoken phrase with a delivery style supported by the voice.")
+        if any(marker[1] in DELIVERY_STYLES for marker in DELIVERY_MARKER.finditer(segment)):
+            raise ValueError("Put one delivery marker at the beginning of a phrase, after any pause.")
+        result.append((segment, delivery))
+    return result
 
 
 def render_with_pauses(segments, synthesize):
     if len(segments) == 1:
-        return synthesize(segments[0])
+        return synthesize(*segments[0])
 
     import numpy as np
 
     pieces = []
-    for segment in segments:
-        audio, rate = synthesize(segment)
+    for segment, delivery in segments:
+        audio, rate = synthesize(segment, delivery)
         check_audio(audio, rate, standalone_wav=True)
         if pieces:
             pieces.append(np.zeros(round(rate * PAUSE_SECONDS), dtype=audio.dtype))
@@ -227,6 +256,8 @@ def generate_parler(text, language, offline, voice=None, delivery="neutral"):
     model, tokenizer, style_tokenizer, device = load_parler_model(offline)
     gender = "female" if voice == SPEAKERS[language] else "male"
     style = f"{voice} is a {gender} speaker who {DELIVERY_STYLES[delivery]} Very clear audio."
+    if language == "gu":
+        text = gujarati_pronunciation(text)
     description = style_tokenizer(style, return_tensors="pt").to(device)
     prompt = tokenizer(text, return_tensors="pt").to(device)
     print(f"Generating {language} narration with {voice}...", flush=True)
