@@ -98,7 +98,7 @@ def offline_cache_issues(cache):
         issues.append(f"The style tokenizer for {encoder} is missing or empty.")
     return issues
 
-def gujarati_model_issues(folder):
+def local_model_issues(folder, language):
     issues = [
         f"Missing or empty model file: {name}."
         for name in ("config.json", "model.safetensors", "vocoder.safetensors")
@@ -108,24 +108,33 @@ def gujarati_model_issues(folder):
         return issues
     try:
         config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
-        if config.get("language") == "gu" and "female" in config.get("voices", {}):
+        if config.get("language") == language and "female" in config.get("voices", {}):
             return []
     except (OSError, AttributeError, TypeError, ValueError):
         pass
-    return ["The local model must declare Gujarati and a female voice."]
+    return [f"The local model must declare {language} and a female voice."]
 
-@lru_cache(maxsize=1)
-def load_gujarati_model(folder):
+
+def gujarati_model_issues(folder):
+    return local_model_issues(folder, "gu")
+
+@lru_cache(maxsize=len(SPEAKERS))
+def load_local_model(folder):
     from indic_tiny_tts import TinyTTS
 
-    print("Loading the lightweight Gujarati model on CPU...", flush=True)
+    print(f"Loading the lightweight model from {folder.name} on CPU...", flush=True)
     return TinyTTS.from_pretrained(str(folder), device="cpu", threads=2)
 
 
+def generate_local(folder, text, language, speed=1.0):
+    model = load_local_model(folder.resolve())
+    if language == "gu":
+        text = gujarati_pronunciation(text)
+    return model.synthesize(text, voice="female", speed=speed), model.sample_rate
+
+
 def generate_gujarati(folder, text, speed=1.0):
-    model = load_gujarati_model(folder.resolve())
-    print("Generating Gujarati narration...", flush=True)
-    return model.synthesize(gujarati_pronunciation(text), voice="female", speed=speed), model.sample_rate
+    return generate_local(folder, text, "gu", speed)
 
 
 def narration_segments(text, default_delivery="neutral", allow_delivery=True):
