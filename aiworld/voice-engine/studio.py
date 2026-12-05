@@ -5,51 +5,117 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
+from multiprocessing import get_context
 from pathlib import Path
-import subprocess
-import sys
-import tempfile
+from traceback import print_exc
 from threading import Lock
 
-from generate import SPEAKERS, check_audio, generate_gujarati, gujarati_model_issues, validate
+from generate import (
+    SPEAKERS, check_audio, generate_gujarati, generate_parler, gujarati_model_issues,
+    parler_speakers, validate,
+)
 
 ROOT = Path(__file__).resolve().parent
 MAX_REQUEST_BYTES = 4096
+LIGHTWEIGHT_GUJARATI_VOICE = "Aarohi"
 
 
-def synthesize(text, language, gujarati_model):
-    if language == "gu" and gujarati_model:
-        issues = gujarati_model_issues(gujarati_model)
-        if issues:
-            raise ValueError(" ".join(issues))
-        import soundfile as sf
+def wav_bytes(audio, rate):
+    import soundfile as sf
 
-        audio, rate = generate_gujarati(gujarati_model, text)
-        check_audio(audio, rate, standalone_wav=True)
-        output = io.BytesIO()
-        sf.write(output, audio, rate, format="WAV", subtype="PCM_16")
-        return output.getvalue()
+    check_audio(audio, rate, standalone_wav=True)
+    output = io.BytesIO()
+    sf.write(output, audio, rate, format="WAV", subtype="PCM_16")
+    return output.getvalue()
 
-    with tempfile.TemporaryDirectory(prefix="aarohan-voice-") as directory:
-        script = Path(directory) / "script.txt"
-        audio = Path(directory) / "voice.wav"
-        script.write_text(text, encoding="utf-8")
-        command = [
-            sys.executable, str(ROOT / "generate.py"),
-            "--language", language, "--script", str(script), "--output", str(audio),
-            "--standalone-wav",
-        ]
-        subprocess.run(command, check=True, timeout=600)
-        return audio.read_bytes()
+
+def run_parler_worker(connection):
+    with connection:
+        while True:
+            try:
+                text, language, voice = connection.recv()
+            except EOFError:
+                return
+            try:
+                audio, rate = generate_parler(text, language, offline=True, voice=voice)
+                output = wav_bytes(audio, rate)
+            except Exception:
+                print_exc()
+                connection.send(None)
+            else:
+                connection.send(output)
+
+
+class ParlerWorker:
+    def __init__(self):
+        self.process = None
+        self.connection = None
+
+    def generate(self, text, language, voice):
+        if self.process is None or not self.process.is_alive():
+            self.close()
+            context = get_context("spawn")
+            connection, child = context.Pipe()
+            try:
+                process = context.Process(target=run_parler_worker, args=(child,), daemon=True)
+                process.start()
+            except BaseException:
+                connection.close()
+                raise
+            finally:
+                child.close()
+            self.process, self.connection = process, connection
+        try:
+            self.connection.send((text, language, voice))
+            if not self.connection.poll(600):
+                self.close()
+                raise TimeoutError("Narration generation timed out.")
+            output = self.connection.recv()
+        except (EOFError, OSError):
+            self.close()
+            raise
+        if output is None:
+            raise RuntimeError("The local voice model could not produce audio.")
+        return output
+
+    def close(self):
+        if self.connection is not None:
+            self.connection.close()
+            self.connection = None
+        if self.process is not None:
+            if self.process.is_alive():
+                self.process.terminate()
+            self.process.join()
+            self.process.close()
+            self.process = None
 
 
 class StudioServer(ThreadingHTTPServer):
     def __init__(self, port, gujarati_model):
+        self.parler_worker = ParlerWorker()
         super().__init__(("127.0.0.1", port), StudioHandler)
         self.host = f"127.0.0.1:{self.server_port}"
         self.origin = f"http://{self.host}"
         self.gujarati_model = gujarati_model
         self.generation_lock = Lock()
+
+    def voices(self, language):
+        voices = parler_speakers(language)
+        if language == "gu" and self.gujarati_model:
+            return (LIGHTWEIGHT_GUJARATI_VOICE, *voices)
+        return voices
+
+    def generate(self, text, language, voice):
+        if voice == LIGHTWEIGHT_GUJARATI_VOICE:
+            issues = gujarati_model_issues(self.gujarati_model)
+            if issues:
+                raise ValueError(" ".join(issues))
+            return wav_bytes(*generate_gujarati(self.gujarati_model, text))
+        return self.parler_worker.generate(text, language, voice)
+
+    def server_close(self):
+        super().server_close()
+        self.parler_worker.close()
 
 
 class StudioHandler(BaseHTTPRequestHandler):
@@ -77,6 +143,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
         if self.path == "/":
             self.respond(HTTPStatus.OK, "text/html; charset=utf-8", (ROOT / "studio.html").read_bytes())
+        elif self.path == "/api/voices":
+            self.json_response(HTTPStatus.OK, {language: self.server.voices(language) for language in SPEAKERS})
         else:
             self.json_response(HTTPStatus.NOT_FOUND, {"error": "Not found."})
 
@@ -101,14 +169,19 @@ class StudioHandler(BaseHTTPRequestHandler):
         except (KeyError, TypeError, ValueError):
             self.json_response(HTTPStatus.BAD_REQUEST, {"error": "Choose a language and enter 1-500 characters."})
             return
+        voices = self.server.voices(language)
+        voice = data.get("voice", voices[0])
+        if voice not in voices:
+            self.json_response(HTTPStatus.BAD_REQUEST, {"error": "Choose a voice for the selected language."})
+            return
         if not self.server.generation_lock.acquire(blocking=False):
             self.json_response(HTTPStatus.CONFLICT, {"error": "A narration is still generating. Try again when it finishes."})
             return
         try:
-            audio = synthesize(text, language, self.server.gujarati_model)
-        except subprocess.TimeoutExpired:
+            audio = self.server.generate(text, language, voice)
+        except TimeoutError:
             self.json_response(HTTPStatus.GATEWAY_TIMEOUT, {"error": "Generation timed out. Try a shorter script."})
-        except (OSError, ValueError, ImportError, RuntimeError, subprocess.CalledProcessError):
+        except (EOFError, OSError, ValueError, ImportError, RuntimeError):
             self.json_response(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Generation failed. Check the studio terminal for details."})
         else:
             self.respond(HTTPStatus.OK, "audio/wav", audio)

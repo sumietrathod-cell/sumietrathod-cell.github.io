@@ -11,6 +11,11 @@ from pathlib import Path
 
 MODEL = "ai4bharat/indic-parler-tts"
 SPEAKERS = {"gu": "Neha", "hi": "Divya", "en": "Mary"}
+ALTERNATE_SPEAKERS = {"gu": "Yash", "hi": "Rohit", "en": "Thoma"}
+
+
+def parler_speakers(language):
+    return (SPEAKERS[language], ALTERNATE_SPEAKERS[language])
 
 def validate(text, language):
     text = text.strip()
@@ -102,6 +107,7 @@ def generate_gujarati(folder, text):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--language", choices=SPEAKERS)
+    p.add_argument("--voice", help="Choose a named Parler voice for the narration language.")
     p.add_argument("--script", type=Path)
     p.add_argument("--output", type=Path)
     p.add_argument("--gujarati-model", type=Path, help="Use an installed Indic Tiny TTS Gujarati model folder, offline.")
@@ -111,6 +117,8 @@ def main():
     args = p.parse_args()
     if args.gujarati_model is not None and (args.allow_download or args.language not in (None, "gu")):
         p.error("--gujarati-model is offline and supports only --language gu.")
+    if args.voice and (args.gujarati_model or not args.language or args.voice not in parler_speakers(args.language)):
+        p.error("Choose a Parler voice supported for the selected language.")
     missing = missing_dependencies(GUJARATI_DEPENDENCIES if args.gujarati_model else DEPENDENCIES)
     if args.check:
         print("Missing dependencies: " + (", ".join(missing) if missing else "none detected"))
@@ -142,7 +150,7 @@ def main():
     if args.gujarati_model:
         audio, rate = generate_gujarati(args.gujarati_model, text)
     else:
-        audio, rate = generate_parler(text, args.language, offline)
+        audio, rate = generate_parler(text, args.language, offline, args.voice)
     check_audio(audio, rate, args.standalone_wav)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     # Exclusive create preserves existing files. Remove only this attempt's partial output on write failure.
@@ -167,7 +175,8 @@ def check_audio(audio, rate, standalone_wav):
         raise ValueError("Generated audio is silent; no file was saved.")
 
 
-def generate_parler(text, language, offline):
+@lru_cache(maxsize=1)
+def load_parler_model(offline):
     import torch
     from parler_tts import ParlerTTSForConditionalGeneration
     from transformers import AutoTokenizer
@@ -177,11 +186,22 @@ def generate_parler(text, language, offline):
     print("Loading the narration and style tokenizers...", flush=True)
     tokenizer = AutoTokenizer.from_pretrained(MODEL, local_files_only=offline)
     style_tokenizer = AutoTokenizer.from_pretrained(model.config.text_encoder._name_or_path, local_files_only=offline)
-    style = (f"{SPEAKERS[language]} is a female speaker who speaks clearly in a professional, "
+    return model, tokenizer, style_tokenizer, device
+
+
+def generate_parler(text, language, offline, voice=None):
+    import torch
+
+    voice = voice or SPEAKERS[language]
+    if voice not in parler_speakers(language):
+        raise ValueError("The selected voice does not support this language.")
+    model, tokenizer, style_tokenizer, device = load_parler_model(offline)
+    gender = "female" if voice == SPEAKERS[language] else "male"
+    style = (f"{voice} is a {gender} speaker who speaks clearly in a professional, "
              "moderately paced and friendly narration. Very clear audio.")
     description = style_tokenizer(style, return_tensors="pt").to(device)
     prompt = tokenizer(text, return_tensors="pt").to(device)
-    print(f"Generating {language} narration...", flush=True)
+    print(f"Generating {language} narration with {voice}...", flush=True)
     with torch.inference_mode():
         generated = model.generate(input_ids=description.input_ids,
             attention_mask=description.attention_mask,

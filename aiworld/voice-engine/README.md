@@ -41,13 +41,17 @@ with any shared model material.
 ## Local studio and API
 
 Run `python studio.py` from this directory in the same environment used for the CLI.
-Open `http://127.0.0.1:8766/`, select Gujarati, Hindi, or English, and enter a narration
+Open `http://127.0.0.1:8766/`, select a language and a named voice, and enter a narration
 script. The studio plays the result and offers a WAV download. To use the lightweight
 Gujarati model, launch with `python studio.py --gujarati-model /path/to/gujarati-model`.
-The first English or Hindi generation on CPU can take several minutes.
+The default Gujarati voice then appears as Aarohi, a studio name for the
+lightweight model's female voice. The other choices use the model names Neha and
+Yash for Gujarati, Divya and Rohit for Hindi, and Mary and Thoma for English.
+Parler requests share a worker and can take several minutes on CPU.
 
-`POST /api/narration` accepts JSON with `language` (`gu`, `hi`, or `en`) and `text`
-(1-500 characters). It returns `audio/wav` or a JSON error. The server listens on
-loopback and runs one generation at a time. It uses installed models and cleans up
-its temporary input and output files after the request. It is a local prototype for
-testing narration before integrating it into Aarohi.
+`GET /api/voices` lists accepted voice IDs by language. `POST /api/narration`
+accepts JSON with `language` (`gu`, `hi`, or `en`), `text` (1-500 characters),
+and an optional `voice` ID. Omitting `voice` selects the first voice in the
+catalog for that language. The API returns `audio/wav` or a JSON error and runs
+one generation at a time. It uses installed models and keeps request and response
+audio data in memory. The server listens on loopback for local narration tests.
