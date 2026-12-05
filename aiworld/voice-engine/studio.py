@@ -24,6 +24,7 @@ def synthesize(text, language, gujarati_model):
         command = [
             sys.executable, str(ROOT / "generate.py"),
             "--language", language, "--script", str(script), "--output", str(audio),
+            "--standalone-wav",
         ]
         if language == "gu" and gujarati_model:
             command.extend(["--gujarati-model", str(gujarati_model)])

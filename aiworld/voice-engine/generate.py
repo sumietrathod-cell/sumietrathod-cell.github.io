@@ -100,6 +100,7 @@ def main():
     p.add_argument("--output", type=Path)
     p.add_argument("--gujarati-model", type=Path, help="Use an installed Indic Tiny TTS Gujarati model folder, offline.")
     p.add_argument("--check", action="store_true", help="Check dependencies and the offline cache without generating or downloading.")
+    p.add_argument("--standalone-wav", action="store_true", help="Write a standalone WAV without the Video Studio duration limits.")
     p.add_argument("--allow-download", action="store_true", help="Allow model downloads only after reviewing and accepting access conditions.")
     args = p.parse_args()
     if args.gujarati_model is not None and (args.allow_download or args.language not in (None, "gu")):
@@ -139,7 +140,7 @@ def main():
         audio, rate = generate_parler(text, args.language, offline)
     if audio.ndim != 1 or audio.size == 0 or not np.isfinite(audio).all() or rate <= 0:
         raise ValueError("Generated audio is invalid; no file was saved.")
-    if not 3 <= audio.size / rate <= 30:
+    if not args.standalone_wav and not 3 <= audio.size / rate <= 30:
         raise ValueError("Narration duration must be 3-30 seconds for Video Studio. Adjust the script and retry.")
     if not np.any(audio):
         raise ValueError("Generated audio is silent; no file was saved.")
