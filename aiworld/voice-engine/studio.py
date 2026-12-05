@@ -3,6 +3,7 @@
 import argparse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -10,13 +11,25 @@ import sys
 import tempfile
 from threading import Lock
 
-from generate import SPEAKERS, validate
+from generate import SPEAKERS, check_audio, generate_gujarati, gujarati_model_issues, validate
 
 ROOT = Path(__file__).resolve().parent
 MAX_REQUEST_BYTES = 4096
 
 
 def synthesize(text, language, gujarati_model):
+    if language == "gu" and gujarati_model:
+        issues = gujarati_model_issues(gujarati_model)
+        if issues:
+            raise ValueError(" ".join(issues))
+        import soundfile as sf
+
+        audio, rate = generate_gujarati(gujarati_model, text)
+        check_audio(audio, rate, standalone_wav=True)
+        output = io.BytesIO()
+        sf.write(output, audio, rate, format="WAV", subtype="PCM_16")
+        return output.getvalue()
+
     with tempfile.TemporaryDirectory(prefix="aarohan-voice-") as directory:
         script = Path(directory) / "script.txt"
         audio = Path(directory) / "voice.wav"
@@ -26,8 +39,6 @@ def synthesize(text, language, gujarati_model):
             "--language", language, "--script", str(script), "--output", str(audio),
             "--standalone-wav",
         ]
-        if language == "gu" and gujarati_model:
-            command.extend(["--gujarati-model", str(gujarati_model)])
         subprocess.run(command, check=True, timeout=600)
         return audio.read_bytes()
 
@@ -97,7 +108,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             audio = synthesize(text, language, self.server.gujarati_model)
         except subprocess.TimeoutExpired:
             self.json_response(HTTPStatus.GATEWAY_TIMEOUT, {"error": "Generation timed out. Try a shorter script."})
-        except (OSError, subprocess.CalledProcessError):
+        except (OSError, ValueError, ImportError, RuntimeError, subprocess.CalledProcessError):
             self.json_response(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Generation failed. Check the studio terminal for details."})
         else:
             self.respond(HTTPStatus.OK, "audio/wav", audio)

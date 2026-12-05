@@ -3,6 +3,7 @@ No web server, no credentials in source, no voice cloning.
 Model access conditions must be accepted separately.
 """
 import argparse
+from functools import lru_cache
 import importlib.util
 import json
 import os
@@ -85,11 +86,16 @@ def gujarati_model_issues(folder):
         pass
     return ["The local model must declare Gujarati and a female voice."]
 
-def generate_gujarati(folder, text):
+@lru_cache(maxsize=1)
+def load_gujarati_model(folder):
     from indic_tiny_tts import TinyTTS
 
     print("Loading the lightweight Gujarati model on CPU...", flush=True)
-    model = TinyTTS.from_pretrained(str(folder.resolve()), device="cpu", threads=2)
+    return TinyTTS.from_pretrained(str(folder), device="cpu", threads=2)
+
+
+def generate_gujarati(folder, text):
+    model = load_gujarati_model(folder.resolve())
     print("Generating Gujarati narration...", flush=True)
     return model.synthesize(text, voice="female"), model.sample_rate
 
@@ -131,19 +137,13 @@ def main():
         p.error("Choose a new WAV output file; existing files are never overwritten.")
     text = validate(args.script.read_text(encoding="utf-8-sig"), args.language)
     print("Loading audio and model dependencies...", flush=True)
-    import numpy as np
     import soundfile as sf
 
     if args.gujarati_model:
         audio, rate = generate_gujarati(args.gujarati_model, text)
     else:
         audio, rate = generate_parler(text, args.language, offline)
-    if audio.ndim != 1 or audio.size == 0 or not np.isfinite(audio).all() or rate <= 0:
-        raise ValueError("Generated audio is invalid; no file was saved.")
-    if not args.standalone_wav and not 3 <= audio.size / rate <= 30:
-        raise ValueError("Narration duration must be 3-30 seconds for Video Studio. Adjust the script and retry.")
-    if not np.any(audio):
-        raise ValueError("Generated audio is silent; no file was saved.")
+    check_audio(audio, rate, args.standalone_wav)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     # Exclusive create preserves existing files. Remove only this attempt's partial output on write failure.
     target = args.output.open("xb")
@@ -155,6 +155,17 @@ def main():
         raise
     print(f"Saved {args.output}; duration {audio.size/rate:.1f}s")
     print("Review the audio before using it in a promotional video.")
+
+def check_audio(audio, rate, standalone_wav):
+    import numpy as np
+
+    if audio.ndim != 1 or audio.size == 0 or not np.isfinite(audio).all() or rate <= 0:
+        raise ValueError("Generated audio is invalid; no file was saved.")
+    if not standalone_wav and not 3 <= audio.size / rate <= 30:
+        raise ValueError("Narration duration must be 3-30 seconds for Video Studio. Adjust the script and retry.")
+    if not np.any(audio):
+        raise ValueError("Generated audio is silent; no file was saved.")
+
 
 def generate_parler(text, language, offline):
     import torch
