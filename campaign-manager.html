@@ -1419,6 +1419,9 @@ importLeads.addEventListener('submit', async event => {
 });
 
 const redirectUrl = new URL(location.pathname, location.origin).href;
+if (location.hash === '#recovery-options') {
+  recoveryOptions.open = true;
+}
 const recoveryParams = new URLSearchParams(location.hash.slice(1));
 let recoveryToken = recoveryParams.get('type') === 'recovery' ? recoveryParams.get('access_token') : null;
 if (recoveryParams.has('access_token') || recoveryParams.has('error_code')) {
