@@ -110,3 +110,18 @@ benchmark uses [Indic Tiny TTS English](https://huggingface.co/sulabhkatiyar/ind
 and credits the [IISc SYSPIN LIMMITS dataset](https://huggingface.co/datasets/iAkashPaul/limmits-2024).
 Both model cards list CC BY 4.0. Review the English dataset and speaker rights
 before any distribution or commercial deployment.
+
+## Offline transcription prototype
+
+Add `--speech-model /path/to/whisper-base` to the Studio command to enable
+**Transcribe a WAV**. The local folder must contain the model weights and
+processor files from [OpenAI Whisper base](https://huggingface.co/openai/whisper-base).
+This path uses the installed Transformers, PyTorch, soundfile, NumPy and SciPy
+packages. It loads local safetensors with network model fetching disabled.
+
+Choose Gujarati, Hindi or English and upload a mono or stereo WAV up to 15
+seconds (8 MiB limit). The studio can copy recognized text into the narration
+script for review. The transcription API reads audio from the request body
+and keeps it in memory, and it returns a JSON transcript. This is a local
+testing workflow using recordings. Browser microphone and phone call
+workflows have not been validated here.
