@@ -10,11 +10,13 @@ from multiprocessing import get_context
 from pathlib import Path
 from traceback import print_exc
 from threading import Lock
+from urllib.parse import parse_qs
 
 from generate import (
     DELIVERY_STYLES, SPEAKERS, check_audio, generate_local, generate_parler,
     local_model_issues, narration_segments, parler_speakers, render_with_pauses, validate,
 )
+from transcribe import LANGUAGES, MAX_AUDIO_BYTES, transcribe_wav
 
 ROOT = Path(__file__).resolve().parent
 MAX_REQUEST_BYTES = 4096
@@ -106,12 +108,13 @@ class ParlerWorker:
 
 
 class StudioServer(ThreadingHTTPServer):
-    def __init__(self, port, gujarati_model, *, hindi_model=None, english_model=None):
+    def __init__(self, port, gujarati_model, *, hindi_model=None, english_model=None, speech_model=None):
         self.parler_worker = ParlerWorker()
         super().__init__(("127.0.0.1", port), StudioHandler)
         self.host = f"127.0.0.1:{self.server_port}"
         self.origin = f"http://{self.host}"
         self.local_models = {"gu": gujarati_model, "hi": hindi_model, "en": english_model}
+        self.speech_model = speech_model
         self.generation_lock = Lock()
         self.cached_narration = lru_cache(maxsize=MAX_CACHED_RECORDINGS)(self.synthesize)
 
@@ -172,11 +175,17 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.respond(HTTPStatus.OK, "text/html; charset=utf-8", (ROOT / "studio.html").read_bytes())
         elif self.path == "/api/voices":
             self.json_response(HTTPStatus.OK, {language: self.server.voices(language) for language in SPEAKERS})
+        elif self.path == "/api/capabilities":
+            self.json_response(HTTPStatus.OK, {"transcription": self.server.speech_model is not None})
         else:
             self.json_response(HTTPStatus.NOT_FOUND, {"error": "Not found."})
 
     def do_POST(self):
         if not self.allowed():
+            return
+        path, _, query = self.path.partition("?")
+        if path == "/api/transcription":
+            self.transcribe_request(query)
             return
         if self.path != "/api/narration":
             self.json_response(HTTPStatus.NOT_FOUND, {"error": "Not found."})
@@ -236,6 +245,39 @@ class StudioHandler(BaseHTTPRequestHandler):
         finally:
             self.server.generation_lock.release()
 
+    def transcribe_request(self, query):
+        if self.server.speech_model is None:
+            self.json_response(HTTPStatus.NOT_FOUND, {"error": "Configure a local speech recognition model first."})
+            return
+        if self.headers.get_content_type() != "audio/wav":
+            self.json_response(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "Send a WAV as audio/wav."})
+            return
+        language, *extra = parse_qs(query).get("language", [""])
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            size = 0
+        if not 1 <= size <= MAX_AUDIO_BYTES:
+            self.json_response(HTTPStatus.BAD_REQUEST, {"error": "Choose a WAV smaller than 8 MiB."})
+            return
+        if extra or language not in LANGUAGES:
+            self.json_response(HTTPStatus.BAD_REQUEST, {"error": "Choose Gujarati, Hindi, or English."})
+            return
+        if not self.server.generation_lock.acquire(blocking=False):
+            self.json_response(HTTPStatus.CONFLICT, {"error": "The studio is busy. Try again shortly."})
+            return
+        try:
+            transcript = transcribe_wav(self.rfile.read(size), language, self.server.speech_model)
+        except ValueError as error:
+            self.json_response(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        except (OSError, ImportError, RuntimeError):
+            print_exc()
+            self.json_response(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Local speech recognition failed."})
+        else:
+            self.json_response(HTTPStatus.OK, {"text": transcript})
+        finally:
+            self.server.generation_lock.release()
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -243,9 +285,11 @@ def main():
     parser.add_argument("--gujarati-model", type=Path)
     parser.add_argument("--hindi-model", type=Path)
     parser.add_argument("--english-model", type=Path)
+    parser.add_argument("--speech-model", type=Path)
     args = parser.parse_args()
     with StudioServer(
         args.port, args.gujarati_model, hindi_model=args.hindi_model, english_model=args.english_model,
+        speech_model=args.speech_model,
     ) as server:
         print(f"AAROHAN Voice Studio: {server.origin}", flush=True)
         try:
