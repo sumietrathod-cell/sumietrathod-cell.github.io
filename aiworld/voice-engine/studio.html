@@ -68,6 +68,24 @@
     <h2 id="comparison-title">Compare recent recordings</h2>
     <div id="recordings"></div>
   </section>
+  <details id="speech-section" hidden>
+    <summary>Transcribe a WAV</summary>
+    <form id="speech-form">
+      <label for="speech-language">Audio language</label>
+      <select id="speech-language" name="language">
+        <option value="gu">Gujarati</option>
+        <option value="hi">Hindi</option>
+        <option value="en">English</option>
+      </select>
+      <label for="speech-file">WAV recording (up to 15 seconds)</label>
+      <input id="speech-file" name="recording" type="file" accept=".wav,audio/wav" required>
+      <button type="submit">Transcribe locally</button>
+      <p id="speech-status" role="status"></p>
+      <label for="speech-text">Transcript</label>
+      <textarea id="speech-text" rows="3" readonly></textarea>
+      <button id="speech-use" type="button" disabled>Use as narration</button>
+    </form>
+  </details>
 </main>
 <script>
   const form = document.querySelector('form');
@@ -180,6 +198,59 @@
   }
 
   loadVoices();
+
+  const speechSection = document.querySelector('#speech-section');
+  const speechForm = document.querySelector('#speech-form');
+  const speechStatus = document.querySelector('#speech-status');
+  const speechText = document.querySelector('#speech-text');
+  const speechUse = document.querySelector('#speech-use');
+
+  fetch('/api/capabilities')
+    .then(response => response.ok ? response.json() : {})
+    .then(settings => { speechSection.hidden = !settings.transcription; })
+    .catch(() => {});
+
+  speechForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = speechForm.querySelector('[type=submit]');
+    const file = speechForm.elements.recording.files[0];
+    speechUse.disabled = true;
+    speechText.value = '';
+    if (!file || file.size > 8 * 1024 * 1024) {
+      speechStatus.textContent = 'Choose a WAV under 8 MiB.';
+      return;
+    }
+    submit.disabled = true;
+    speechStatus.textContent = 'Transcribing on this computer…';
+    try {
+      const query = new URLSearchParams({language: speechForm.elements.language.value});
+      const result = await fetch('/api/transcription?' + query, {
+        method: 'POST',
+        headers: {'Content-Type': 'audio/wav'},
+        body: file
+      });
+      const answer = await result.json();
+      if (!result.ok) throw new Error(answer.error);
+      speechText.value = answer.text;
+      speechUse.disabled = !answer.text || answer.text.length > form.elements.text.maxLength;
+      speechStatus.textContent = answer.text ? 'Transcript ready.' : 'No speech was recognized.';
+    } catch (error) {
+      speechStatus.textContent = error.message || 'Unable to transcribe the WAV.';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  speechUse.addEventListener('click', () => {
+    if (button.disabled) {
+      speechStatus.textContent = 'Wait for the current narration to finish before using this transcript.';
+      return;
+    }
+    language.value = speechForm.elements.language.value;
+    language.dispatchEvent(new Event('change'));
+    form.elements.text.value = speechText.value;
+    form.elements.text.focus();
+  });
 
   function previewParts(text) {
     const paragraphs = text.trim().split(/\s*\[pause\]\s*/);
