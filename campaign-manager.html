@@ -673,6 +673,7 @@ function clearSession() {
   appointmentList.replaceChildren();
   campaignSelect.replaceChildren();
   startForm.reset();
+  startForm.querySelector('button').disabled=false;
   report.hidden = true;
   clearReport();
   resetFollowUpQueue();
@@ -1592,6 +1593,7 @@ function resetWorkLead(){
   historyVersion++;contactForm.reset();historyList.replaceChildren();
   workLead.hidden=true;
   appointmentForm.reset();
+  for(const form of [contactForm,appointmentForm,enrolForm])form.querySelector('button').disabled=false;
   workLeadStatus.textContent='';
   showSalesCallHandoff();
   resetCallPermission();
@@ -1619,34 +1621,46 @@ async function refreshWork(){
 }
 byWorkId('work-refresh').onclick=refreshWork;
 function workSubmit(form,leadSpecific,action){
-  let lastPayload='', retryId;
+  let lastPayload='', retryId, retryToken, retryLead;
+  let requestVersion=0;
   form.onsubmit=async e=>{
     e.preventDefault();
-    const token=accessToken, lead=activeLeadId, btn=form.querySelector('button');
+    const token=accessToken, lead=activeLeadId, detail=detailRequest, btn=form.querySelector('button');
     if(!token||!adminSession||btn.disabled||(leadSpecific&&!leadSnapshot))return;
     const message=leadSpecific?workLeadStatus:workStatus;
     const values=Object.fromEntries(new FormData(form));
     const payload=JSON.stringify([leadSpecific?lead:null,values]);
-    if(payload!==lastPayload||!retryId){
+    const scopedLead=leadSpecific?lead:null;
+    if(payload!==lastPayload||!retryId||retryToken!==token||retryLead!==scopedLead){
       const bytes=crypto.getRandomValues(new Uint8Array(16));
       bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
       const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
       retryId=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
-      lastPayload=payload;
+      lastPayload=payload;retryToken=token;retryLead=scopedLead;
     }
+    const version=++requestVersion, id=retryId;
+    const sameSession=()=>token===accessToken&&adminSession&&version===requestVersion;
+    const current=()=>sameSession()&&(!leadSpecific||(activeLeadId===lead&&detailRequest===detail));
     btn.disabled=true;
     try{
-      const note=await action(values,lead,retryId,token);
+      const note=await action(values,lead,id,token);
+      if(!current())return;
       retryId=null;
-      if(token!==accessToken)return;
-      if(!leadSpecific||activeLeadId===lead){
-        if(form===enrolForm){await openLead(lead,true);refreshReport()}
-        else form.reset();
-        if(token===accessToken&&(!leadSpecific||activeLeadId===lead))message.textContent=note;
+      if(form===enrolForm){
+        await openLead(lead,true);
+        if(sameSession()&&activeLeadId===lead){message.textContent=note;refreshReport()}
+      }else{
+        form.reset();
+        message.textContent=note;
       }
-      await refreshWork();
-    }catch(err){if(token===accessToken&&(!leadSpecific||activeLeadId===lead))message.textContent=err.message==='Request failed'?'Could not save. Refresh and retry.':err.message}
-    finally{btn.disabled=false}
+      if(sameSession())await refreshWork();
+    }catch(err){
+      if(current())message.textContent=err.message==='Request failed'?'Could not save. Refresh and retry.':err.message;
+    }finally{
+      // A form may have been reopened for another lead or account while a
+      // save was pending. Only its own still-current request may unlock it.
+      if(current())btn.disabled=false;
+    }
   };
 }
 async function insertWork(path,body,token){
