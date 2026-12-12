@@ -91,6 +91,14 @@ summary { cursor: pointer; color: #86e6d1; }
     <p id="report-status" role="status"></p>
     <h3>Due and overdue follow-ups</h3><p>First 100 open reminders, oldest first. Dates use India time. While this admin dashboard is visible, the report refreshes automatically every two minutes. No customer messages are sent.</p>
     <ul class="list" id="due-list"></ul>
+    <section aria-labelledby="work-queue-heading" style="margin:16px 0;padding:12px;border:1px solid var(--line,#39455b);border-radius:12px">
+      <h3 id="work-queue-heading">Sales work queue</h3>
+      <p>Admin only. Choose which existing leads need attention. Reminders use India dates; review communication permission before contacting anyone. These queues do not send messages.</p>
+      <div class="lead-fields"><label>Queue <select id="follow-queue-mode"><option value="due">Due and overdue</option><option value="upcoming">Next 7 days</option><option value="new">New leads</option><option value="proposal">Proposal sent</option><option value="unscheduled">Open without follow-up date</option></select></label></div>
+      <div class="inbox-actions"><button id="follow-queue-refresh" type="button">Refresh work queue</button><button id="follow-queue-more" type="button" hidden>Load more</button><a href="salesmitra.html">Find and review leads in SalesMitra ↗</a></div>
+      <p id="follow-queue-status" role="status">Select a queue to load matching leads.</p>
+      <ul id="follow-queue-list" class="list"></ul>
+    </section>
     <h3>Lead pipeline</h3><ul class="list" id="stage-list"></ul>
     <h3>Recorded sales · all time</h3><p id="sales-total"></p>
     <ul class="list" id="commission-list"></ul>
@@ -389,6 +397,76 @@ document.querySelectorAll('#follow-up-presets button').forEach(button=>{
 });
 
 
+// Read-only, administrator-scoped sales work queue. Its query uses existing
+// lead columns and remains subject to the same database access policies.
+const queueMode = document.getElementById('follow-queue-mode');
+const queueList = document.getElementById('follow-queue-list');
+const queueStatus = document.getElementById('follow-queue-status');
+const queueMore = document.getElementById('follow-queue-more');
+const queueRefresh = document.getElementById('follow-queue-refresh');
+const followQueuePageSize = 25;
+let queueVersion = 0, queueOffset = 0, queueLoading = false, queueLoaded = false;
+function buildFollowUpQueuePath(mode, now, pageOffset) {
+  if (!['due','upcoming','new','proposal','unscheduled'].includes(mode) ||
+      !Number.isSafeInteger(pageOffset) || pageOffset < 0) throw Error('Invalid work queue');
+  const today = followUpIndiaDate(now,0), end = followUpIndiaDate(now,7);
+  const filters = {
+    due: 'status=not.in.(Won,Closed)&follow_up_on=lte.'+today,
+    upcoming: 'status=not.in.(Won,Closed)&and=(follow_up_on.gt.'+today+',follow_up_on.lte.'+end+')',
+    new: 'status=eq.New',
+    proposal: 'status=eq.Proposal%20sent',
+    unscheduled: 'status=not.in.(Won,Closed)&follow_up_on=is.null'
+  };
+  const order = mode==='due'||mode==='upcoming'?'follow_up_on.asc,id.asc':'created_at.desc.nullslast,id.asc';
+  return '/rest/v1/leads?select=id,name,company,country,status,follow_up_on&'+filters[mode]+
+    '&order='+order+'&limit='+(followQueuePageSize+1)+'&offset='+pageOffset;
+}
+function describeFollowUpQueueRow(row,today){
+  const date = typeof row.follow_up_on==='string' && /^\d{4}-\d{2}-\d{2}$/.test(row.follow_up_on) ? row.follow_up_on : '';
+  const reminder = !date?'No follow-up date':date<today?'Overdue · '+date:date===today?'Due today · '+date:'Follow-up · '+date;
+  return [row.company,row.country,row.status,reminder].filter(Boolean).join(' · ');
+}
+function resetFollowUpQueue(){
+  queueVersion++;
+  queueOffset=0;queueLoading=false;queueLoaded=false;
+  queueMode.value='due';queueList.replaceChildren();
+  queueStatus.textContent='Select a queue to load matching leads.';
+  queueMore.hidden=true;queueMore.disabled=false;queueRefresh.disabled=false;
+}
+async function refreshFollowUpQueue(append=false){
+  const token = accessToken;
+  if(!token||!adminSession||(append&&(queueLoading||!queueLoaded||queueMore.hidden)))return;
+  const version=++queueVersion, mode=queueMode.value;
+  const pageOffset=append?queueOffset:0;
+  const current=()=>token===accessToken&&adminSession&&version===queueVersion&&mode===queueMode.value;
+  if(!append){queueList.replaceChildren();queueOffset=0;queueLoaded=false;queueMore.hidden=true}
+  queueLoading=true;queueRefresh.disabled=true;queueMore.disabled=true;
+  queueStatus.textContent='Loading matching leads…';
+  try{
+    const now=new Date(), today=followUpIndiaDate(now,0);
+    const rows=await request(buildFollowUpQueuePath(mode,now,pageOffset),{},token);
+    if(!current())return;
+    if(!Array.isArray(rows))throw Error('Invalid work queue response');
+    const page=rows.slice(0,followQueuePageSize);
+    renderRows(queueList,page.map(lead=>({
+      title:lead.name||'Unnamed lead',detail:describeFollowUpQueueRow(lead,today),
+      onOpen:()=>{if(token===accessToken&&adminSession&&mode===queueMode.value)openLead(lead.id)}
+    })),'No matching leads.',append);
+    queueOffset=pageOffset+page.length;queueLoaded=true;
+    queueMore.hidden=rows.length<=followQueuePageSize;
+    queueStatus.textContent=queueOffset+' matching leads loaded'+(queueMore.hidden?'.':' · More available.');
+  }catch(error){
+    if(!current())return;
+    if(error.status===401){clearSession();message.textContent='Your session expired. Sign in again.';return}
+    queueStatus.textContent='Could not load this queue. Select Refresh work queue to retry.';
+  }finally{
+    if(current()){queueLoading=false;queueRefresh.disabled=false;queueMore.disabled=false}
+  }
+}
+queueMode.addEventListener('change',()=>refreshFollowUpQueue());
+queueRefresh.addEventListener('click',()=>refreshFollowUpQueue());
+queueMore.addEventListener('click',()=>refreshFollowUpQueue(true));
+
 function resetSaleForm() {
   saleForm.hidden = true;
   saleForm.reset();
@@ -424,6 +502,7 @@ async function refreshReport() {
       title: p.name, detail: money.format(p.amount) + ' sales · ' + money.format(p.commission) + ' commission'
     })), 'No partner sales recorded.');
     reportStatus.textContent = 'Updated for ' + data.today + ' (India).';
+    if(!queueLoaded&&!queueLoading)refreshFollowUpQueue();
   } catch {
     if (accessToken !== token || version !== reportVersion) return;
     clearReport();
@@ -594,8 +673,10 @@ function clearSession() {
   appointmentList.replaceChildren();
   campaignSelect.replaceChildren();
   startForm.reset();
+  startForm.querySelector('button').disabled=false;
   report.hidden = true;
   clearReport();
+  resetFollowUpQueue();
   closeLead();
   inboxRequest++;
   inboxOffset = 0;
@@ -1512,6 +1593,7 @@ function resetWorkLead(){
   historyVersion++;contactForm.reset();historyList.replaceChildren();
   workLead.hidden=true;
   appointmentForm.reset();
+  for(const form of [contactForm,appointmentForm,enrolForm])form.querySelector('button').disabled=false;
   workLeadStatus.textContent='';
   showSalesCallHandoff();
   resetCallPermission();
@@ -1539,34 +1621,46 @@ async function refreshWork(){
 }
 byWorkId('work-refresh').onclick=refreshWork;
 function workSubmit(form,leadSpecific,action){
-  let lastPayload='', retryId;
+  let lastPayload='', retryId, retryToken, retryLead;
+  let requestVersion=0;
   form.onsubmit=async e=>{
     e.preventDefault();
-    const token=accessToken, lead=activeLeadId, btn=form.querySelector('button');
+    const token=accessToken, lead=activeLeadId, detail=detailRequest, btn=form.querySelector('button');
     if(!token||!adminSession||btn.disabled||(leadSpecific&&!leadSnapshot))return;
     const message=leadSpecific?workLeadStatus:workStatus;
     const values=Object.fromEntries(new FormData(form));
     const payload=JSON.stringify([leadSpecific?lead:null,values]);
-    if(payload!==lastPayload||!retryId){
+    const scopedLead=leadSpecific?lead:null;
+    if(payload!==lastPayload||!retryId||retryToken!==token||retryLead!==scopedLead){
       const bytes=crypto.getRandomValues(new Uint8Array(16));
       bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
       const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
       retryId=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
-      lastPayload=payload;
+      lastPayload=payload;retryToken=token;retryLead=scopedLead;
     }
+    const version=++requestVersion, id=retryId;
+    const sameSession=()=>token===accessToken&&adminSession&&version===requestVersion;
+    const current=()=>sameSession()&&(!leadSpecific||(activeLeadId===lead&&detailRequest===detail));
     btn.disabled=true;
     try{
-      const note=await action(values,lead,retryId,token);
+      const note=await action(values,lead,id,token);
+      if(!current())return;
       retryId=null;
-      if(token!==accessToken)return;
-      if(!leadSpecific||activeLeadId===lead){
-        if(form===enrolForm){await openLead(lead,true);refreshReport()}
-        else form.reset();
-        if(token===accessToken&&(!leadSpecific||activeLeadId===lead))message.textContent=note;
+      if(form===enrolForm){
+        await openLead(lead,true);
+        if(sameSession()&&activeLeadId===lead){message.textContent=note;refreshReport()}
+      }else{
+        form.reset();
+        message.textContent=note;
       }
-      await refreshWork();
-    }catch(err){if(token===accessToken&&(!leadSpecific||activeLeadId===lead))message.textContent=err.message==='Request failed'?'Could not save. Refresh and retry.':err.message}
-    finally{btn.disabled=false}
+      if(sameSession())await refreshWork();
+    }catch(err){
+      if(current())message.textContent=err.message==='Request failed'?'Could not save. Refresh and retry.':err.message;
+    }finally{
+      // A form may have been reopened for another lead or account while a
+      // save was pending. Only its own still-current request may unlock it.
+      if(current())btn.disabled=false;
+    }
   };
 }
 async function insertWork(path,body,token){
