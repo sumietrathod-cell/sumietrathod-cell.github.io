@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aarohi Assistant Demo | Aarohan AI World</title>
+<meta name="description" content="Try Aarohi's interactive business automation demo: follow a sample quote request, see the sales dashboard and listen to recorded MAYA voices in English, Gujarati and Hindi.">
+<meta name="theme-color" content="#081221"><link rel="canonical" href="https://aarohanaiworld.com/aarohi-assistant.html">
+<style>
+:root{color-scheme:dark;--page:#081221;--card:#0e1c2e;--line:#24435a;--text:#edfbff;--soft:#a7bece;--cyan:#77f2ed;--amber:#ffd79c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 22%,#123449 0,transparent 48%),var(--page);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--cyan)}a:hover{text-decoration:none}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--amber);outline-offset:4px}.skip{position:absolute;top:-100px}.skip:focus{position:fixed;z-index:4;top:10px;left:10px;background:var(--page);padding:10px}
+header,main,footer{max-width:1180px;margin:auto;padding-inline:clamp(16px,4vw,46px)}header{padding-block:21px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line)}.brand{text-decoration:none;letter-spacing:.1em;font-weight:750;font-size:.83rem;color:var(--text)}.brand span{color:var(--cyan);margin-right:9px}header>a:last-child{font-size:.86rem;flex:none}
+.intro{padding-top:clamp(28px,6vw,72px);text-align:center}.eyebrow{color:var(--cyan);font-size:.76rem;font-weight:800;letter-spacing:.16em;margin:0 0 10px}h1{font-size:clamp(2.75rem,8vw,5.4rem);line-height:1;letter-spacing:-.055em;margin:0}h2,h3,p{margin-top:0}.intro>p:last-child{margin:18px auto 25px;max-width:640px;color:var(--soft)}.layout{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:16px;align-items:start}.card{min-width:0;background:linear-gradient(160deg,#15263a,var(--card) 68%);border:1px solid var(--line);border-radius:20px;padding:20px}.card h2{font-size:1.1rem;margin-bottom:6px}.hint{color:var(--soft);font-size:.91rem;margin-bottom:16px}
+.commands,.voices{display:grid;gap:9px}button,.action{min-height:45px;cursor:pointer;background:#102437;border:1px solid #385b6e;color:var(--text);font:inherit;border-radius:10px;padding:10px 12px;text-align:left;text-decoration:none}button:hover,.action:hover{border-color:var(--cyan);background:#173349}button[aria-pressed="true"]{color:var(--cyan);border-color:var(--cyan);background:#143744}.commands button{display:grid;grid-template-columns:26px 1fr;align-items:center}.commands span{color:var(--cyan);font-weight:750;font-size:.78rem}
+.holo{position:relative;text-align:center;background:radial-gradient(circle at 50% 43%,#135168 0,transparent 63%),linear-gradient(160deg,#142c42,#0b1629);padding:18px}.holo h2{font-size:1.2rem}.sphere{display:block;width:min(100%,290px);height:auto;margin:0 auto;aspect-ratio:1}.orbit{transform-origin:center;animation:spin 29s linear infinite}.talk .orbit{animation-duration:7s}.talk .portrait{filter:drop-shadow(0 0 8px #7affff)}@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.orbit{animation:none}}.state{position:relative;display:inline-block;font-size:.77rem;color:var(--cyan);background:#081c2a;padding:6px 12px;border-radius:50px;border:1px solid #2b6873;margin:0 auto 14px}.state::before{content:"";display:inline-block;background:currentColor;border-radius:50%;width:7px;height:7px;margin-right:8px;vertical-align:1px}.voicebox{text-align:left;border-top:1px solid var(--line);padding-top:14px}.voicebox h3{font-size:.98rem;margin:0 0 3px}.voices{grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0}.voices button{text-align:center;padding:7px 2px;font-size:.85rem}audio{max-width:100%;width:100%;height:42px;display:block}.feedback{display:block;min-height:2.7em;margin:8px 0 0;color:var(--soft);font-size:.79rem}
+.response{min-height:20rem}.badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.badges span{font-size:.71rem;color:var(--cyan);border:1px solid #2d5a6c;border-radius:4px;padding:2px 6px}.response h3{font-size:1.3rem;margin-bottom:6px}.response p{color:var(--soft);font-size:.9rem}.response dl{margin:0;padding:0}.response dl div{border-top:1px solid var(--line);padding:8px 0}.response dt{font-size:.77rem;color:var(--soft)}.response dd{font-size:.98rem;font-weight:650;margin:0}.lower{display:flex;align-items:center;justify-content:space-between;margin-top:16px;gap:12px;flex-wrap:wrap}.lower p{margin:0;color:var(--soft);font-size:.88rem}.action{color:#061920;background:var(--cyan);border-color:var(--cyan);font-weight:750;display:inline-block}.action:hover{color:var(--text)}footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-block:24px;color:var(--soft);font-size:.85rem}
+@media(max-width:850px){.layout{grid-template-columns:1fr 1fr}.holo{grid-column:2;grid-row:1/3}.response{min-height:0}}@media(max-width:580px){.layout{display:flex;flex-direction:column}.card{width:100%}.holo{order:-1}.sphere{width:190px}.card{padding:16px}.intro>p:last-child{margin-bottom:18px}.response{min-height:0}}
+</style>
+</head>
+<body>
+<a class="skip" href="#controls">Skip to demo controls</a>
+<header><a class="brand" href="/"><span aria-hidden="true">◈</span>AAROHAN AI WORLD</a><a href="/voice-studio.html">Voice Studio ↗</a></header>
+<main>
+<section class="intro" aria-labelledby="title">
+<p class="eyebrow">AAROHAN INTERACTIVE DEMO</p><h1 id="title">Meet Aarohi.</h1>
+<p>Follow a customer request from the first conversation to the sales dashboard, then hear recorded previews from the MAYA Voice Engine.</p>
+</section>
+<noscript><p>The workflow controls need JavaScript. You can still <a href="/guides/whatsapp-crm-workflow.html">read the workflow example</a> or <a href="/voice-studio.html">visit Voice Studio</a>.</p></noscript>
+<div class="layout">
+<section id="controls" class="card" aria-labelledby="scenario-heading" tabindex="-1">
+<h2 id="scenario-heading">Try a workflow</h2><p class="hint">Pick a step to see what Aarohi could help your team do.</p>
+<div class="commands"><button type="button" data-flow="intake" aria-pressed="true"><span>01</span>Capture a quote request</button><button type="button" data-flow="handoff" aria-pressed="false"><span>02</span>Send for human review</button><button type="button" data-flow="dashboard" aria-pressed="false"><span>03</span>Check the sales dashboard</button></div>
+</section>
+<section class="card holo" id="holo" aria-labelledby="holo-heading">
+<h2 id="holo-heading">Aarohi Console</h2>
+<svg class="sphere" viewBox="0 0 290 290" aria-hidden="true">
+<defs><radialGradient id="glow"><stop stop-color="#42dff5" stop-opacity=".31"/><stop offset="1" stop-color="#42dff5" stop-opacity="0"/></radialGradient><linearGradient id="head" x2="1" y2="1"><stop stop-color="#27f4dc"/><stop offset="1" stop-color="#889aff"/></linearGradient><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#8cffff"/></pattern></defs>
+<circle cx="145" cy="145" r="132" fill="url(#glow)"/><circle cx="145" cy="145" r="118" fill="none" stroke="#367f90" stroke-opacity=".5"/><circle cx="145" cy="145" r="99" fill="none" stroke="#6fe6f4" stroke-opacity=".42" stroke-dasharray="2 6"/><ellipse cx="145" cy="145" rx="132" ry="78" transform="rotate(-22 145 145)" fill="none" stroke="#54bcd0" stroke-opacity=".48"/>
+<g class="orbit" fill="none"><circle cx="145" cy="145" r="119" stroke="#8dfff5" stroke-opacity=".7" stroke-dasharray="85 98 3 15 42 505"/><circle cx="145" cy="26" r="4" fill="#87ffee"/><circle cx="145" cy="264" r="3" fill="#b3b0ff"/></g>
+<g class="portrait" stroke="url(#head)" stroke-linejoin="round"><path d="M68 223l12-20 43-16 4-19-17-19-7-32 8-29 21-19 28-3 20 11 12 22-2 25-11 26-15 18 5 19 40 18 12 18-30 13H100z" fill="url(#dots)" fill-opacity=".55" stroke-width="1.8"/><path d="M103 118l22-15 34-7 23-18m-58 28l-7 25 13 20 15 15 18-6 17-19 8-25m-61 49l18 9 21-9m-42 24l19 21 27-22m-90 24l44-6 20 14 22-14 49 9m-85-25l-8 18m53-18l8 19m-61-76l13 4m18 0l15-4m-33 7l-3 9 6 2m-9 8h15" fill="none" stroke-width="1.35"/></g>
+<g fill="none" stroke="#71f3eb" stroke-opacity=".57"><path d="M12 147h38l10-12m170 0l11 12h38M113 33h64m-64 222h64"/><path d="M15 154h19m223 0h18"/></g>
+</svg>
+<div class="state" id="console-state" role="status">Ready • demo mode</div>
+<div class="voicebox"><h3>Listen to MAYA</h3><p class="hint">Recorded voice previews. No microphone access.</p>
+<div class="voices" role="group" aria-label="Recorded MAYA voice language"><button type="button" data-voice="en" lang="en" aria-pressed="true">English</button><button type="button" data-voice="gu" lang="gu" aria-pressed="false">ગુજરાતી</button><button type="button" data-voice="hi" lang="hi" aria-pressed="false">हिन्दी</button></div>
+<audio id="player" aria-label="Recorded MAYA voice preview" controls preload="none" src="/voice-demos/long/en-f-1_master.mp3"></audio>
+<small class="feedback" id="voice-feedback" role="status">English preview selected. Use the audio controls to play it.</small></div>
+</section>
+<section class="card response" aria-labelledby="output-heading"><h2 id="output-heading">Workflow output</h2><div id="result" aria-live="polite" aria-atomic="true">
+<div class="badges"><span>FICTIONAL DATA</span><span id="flow-tag">INTAKE</span></div><h3 id="flow-title">A request becomes a sales lead</h3><p id="flow-description">A sample enquiry for 250 printed cartons is turned into a structured record, with the missing information made obvious.</p>
+<dl><div><dt id="field-0">Requested product</dt><dd id="value-0">Printed cartons · 250 units</dd></div><div><dt id="field-1">Still needed</dt><dd id="value-1">Carton dimensions</dd></div><div><dt id="field-2">Next action</dt><dd id="value-2">Ask for the missing dimensions</dd></div></dl>
+</div></section>
+</div>
+<section class="card lower" aria-label="Explore this workflow"><p>Sample data only. This demo does not send messages or connect to a live sales system.</p><a class="action" href="/guides/whatsapp-crm-workflow.html#quote-workflow-demo">See the complete quote workflow →</a></section>
+</main>
+<footer><span>© AAROHAN AI WORLD</span><a href="/#quick-enquiry">Ask about a custom workflow</a></footer>
+<script>
+'use strict';
+const flows = {
+intake:{tag:'INTAKE',title:'A request becomes a sales lead',description:'A sample enquiry for 250 printed cartons is turned into a structured record, with the missing information made obvious.',rows:[['Requested product','Printed cartons · 250 units'],['Still needed','Carton dimensions'],['Next action','Ask for the missing dimensions']]},
+handoff:{tag:'HUMAN REVIEW',title:'The sales team gets the next action',description:'When the dimensions arrive in this example, the workflow routes the lead to a person for pricing and a delivery check. It does not promise a quote automatically.',rows:[['Assigned to','Sales queue'],['Status','Needs quote review'],['Approval','A person approves price and lead time']]},
+dashboard:{tag:'DASHBOARD',title:'Sales can see what is waiting',description:'The demo dashboard groups open work by stage so the team can spot requests that need action.',rows:[['New enquiries','6'],['Awaiting sales review','2 (includes the carton request)'],['Ready for follow-up','3']]}
+};
+const voices = {en:'English',gu:'Gujarati',hi:'Hindi'};
+const get=id=>document.getElementById(id);
+const flowButtons=Array.from(document.querySelectorAll('[data-flow]'));
+const voiceButtons=Array.from(document.querySelectorAll('[data-voice]'));
+const player=get('player');
+let voice='en';
+function setState(value,active=false){get('console-state').textContent=value;get('holo').classList.toggle('talk',active);}
+function selectFlow(key){
+ const data=flows[key];
+ flowButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.flow===key)));
+ ['tag','title','description'].forEach(field=>get('flow-'+field).textContent=data[field]);
+ data.rows.forEach(([label,value],index)=>{get('field-'+index).textContent=label;get('value-'+index).textContent=value;});
+}
+function selectVoice(key){
+ if(voice===key)return;
+ player.pause();voice=key;
+ voiceButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.voice===key)));
+ player.setAttribute('aria-label',voices[voice]+' recorded MAYA voice preview');
+ player.src='/voice-demos/long/'+key+'-f-1_master.mp3';player.load();
+ setState('Ready • demo mode');
+ get('voice-feedback').textContent=voices[key]+' preview selected. Use the audio controls to play it.';
+}
+flowButtons.forEach(button=>button.addEventListener('click',()=>selectFlow(button.dataset.flow)));
+voiceButtons.forEach(button=>button.addEventListener('click',()=>selectVoice(button.dataset.voice)));
+player.addEventListener('playing',()=>{setState('Playing recorded '+voices[voice],true);get('voice-feedback').textContent=voices[voice]+' MAYA recording playing.';});
+player.addEventListener('pause',()=>{if(!player.ended)setState('Ready • demo mode');});
+player.addEventListener('ended',()=>{setState('Ready • demo mode');get('voice-feedback').textContent=voices[voice]+' preview finished.';});
+player.addEventListener('error',()=>{setState('Audio unavailable');get('voice-feedback').textContent='Could not load this preview. Try a different language or visit Voice Studio.';});
+</script>
+</body></html>
