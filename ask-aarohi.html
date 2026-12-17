@@ -74,13 +74,14 @@
 <div class="row" role="group" aria-label="Example questions"><button type="button" data-example="Explain machine learning to a beginner.">Explain a concept</button><button type="button" data-example="Draft a polite email asking for a project update.">Draft an email</button></div>
 <div class="row" role="group" aria-label="Assistant controls"><button id="load-model" class="primary" type="button">Load AI</button><button id="talk" type="button" aria-describedby="privacy-note" disabled>Speak</button><button id="stop-response" type="button" disabled>Stop</button><button id="reset" type="button">Reset</button></div>
 <div class="row"><label for="language">Conversation language</label><select id="language"><option value="en-IN">English</option><option value="hi-IN">Hindi (experimental)</option><option value="gu-IN">Gujarati (experimental)</option></select></div>
-<div class="choices" role="group" aria-label="Voice preferences"><label><input id="speech-optin" type="checkbox" aria-describedby="privacy-note"> Enable microphone</label><label><input id="read-replies" type="checkbox"> Read replies aloud</label></div>
+<div class="choices" role="group" aria-label="Voice preferences"><label><input id="speech-optin" type="checkbox" aria-describedby="privacy-note"> Enable microphone</label><label><input id="read-replies" type="checkbox"> Read replies aloud</label><label><input id="auto-voice" type="checkbox" aria-describedby="voice-turn-note" disabled> Voice conversation</label></div>
+<p class="fine" id="voice-turn-note"><strong>Voice conversation:</strong> Tap Speak for each turn. When this option is on, the recognized question is sent to the on-device AI without a review step and the reply is read aloud if a local voice is available. The mic turns off after each turn.</p>
 <p class="fine" id="privacy-note"><strong>Voice privacy:</strong> Microphone use is optional. If you enable it and press Speak, your browser’s speech service may process audio. Avoid sharing sensitive information.</p>
 <noscript><p class="noscript">JavaScript is required for open-ended questions. You can still explore the <a href="/aarohi-assistant.html#talk-to-aarohi">quote workflow</a> or <a href="/#quick-enquiry">contact Aarohan</a>.</p></noscript>
 </section>
 </div>
 </main>
 <footer class="bottom"><p>© AAROHAN AI WORLD · Experimental on-device assistant</p><p><a href="/aarohi-assistant.html#talk-to-aarohi">Try the quote workflow</a> · <a href="/#quick-enquiry">Get a Business Demo</a></p></footer>
-<script type="module" src="/assets/ask-aarohi/app.js"></script>
+<script type="module" src="/assets/ask-aarohi/app.js?v=voice-turns-1"></script>
 </body>
 </html>
