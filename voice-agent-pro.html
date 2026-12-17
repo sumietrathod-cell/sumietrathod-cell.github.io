@@ -54,4 +54,6 @@ function buildRec(){if(!('SpeechRecognition'in window)&&!('webkitSpeechRecogniti
 $('mic').addEventListener('click',()=>{if(!recognizer)return;if(listening){recognizer.stop();return}try{speechSynthesis?.cancel();recognizer.lang=$('lang').value;recognizer.start()}catch(e){status.textContent='Microphone busy or permission blocked.'}});
 $('testVoice').addEventListener('click',()=>{if(muted){muted=false;$('mute').textContent='🔊 Voice On'};status.textContent='Testing your phone speaker…';playVoice(phrases[$('lang').value].welcome)});$('send').addEventListener('click',()=>respond($('question').value));$('question').addEventListener('keydown',e=>{if(e.key==='Enter')respond($('question').value)});$('clear').addEventListener('click',reset);$('lang').addEventListener('change',()=>{if(listening)recognizer.abort();$('question').dir='auto';$('question').lang=$('lang').value;reset()});$('mute').addEventListener('click',()=>{muted=!muted;$('mute').textContent=muted?'🔇 Voice Off':'🔊 Voice On';if(muted&&'speechSynthesis'in window)speechSynthesis.cancel()});document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>respond(b.dataset.q)));buildRec();reset();
 })();
-</script></body></html>
+</script>
+<script defer src="/assets/aarohi-float.js?v=1"></script>
+</body></html>

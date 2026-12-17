@@ -30,4 +30,6 @@ byId('settingsForm').onsubmit=e=>{e.preventDefault();data.settings=Object.fromEn
 byId('exportBtn').onclick=()=>{const a=document.createElement('a'),blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='aarohan-demo-backup.json';a.click();URL.revokeObjectURL(a.href)};
 byId('clearBtn').onclick=()=>{if(confirm('Clear all demo data from this browser?')){localStorage.removeItem(KEY);data=structuredClone(defaults);render()}};
 render();
-</script></body></html>
+</script>
+<script defer src="/assets/aarohi-float.js?v=1"></script>
+</body></html>
