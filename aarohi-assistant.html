@@ -15,6 +15,8 @@ header,main,footer{max-width:1180px;margin:auto;padding-inline:clamp(16px,4vw,46
 .holo{position:relative;text-align:center;background:radial-gradient(circle at 50% 43%,#135168 0,transparent 63%),linear-gradient(160deg,#142c42,#0b1629);padding:18px}.holo h2{font-size:1.2rem}.sphere{display:block;width:min(100%,290px);height:auto;margin:0 auto;aspect-ratio:1}.orbit{transform-origin:center;animation:spin 29s linear infinite}.talk .orbit{animation-duration:7s}.talk .portrait{filter:drop-shadow(0 0 8px #7affff)}@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.orbit{animation:none}}.state{position:relative;display:inline-block;font-size:.77rem;color:var(--cyan);background:#081c2a;padding:6px 12px;border-radius:50px;border:1px solid #2b6873;margin:0 auto 14px}.state::before{content:"";display:inline-block;background:currentColor;border-radius:50%;width:7px;height:7px;margin-right:8px;vertical-align:1px}.voicebox{text-align:left;border-top:1px solid var(--line);padding-top:14px}.voicebox h3{font-size:.98rem;margin:0 0 3px}.voices{grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0}.voices button{text-align:center;padding:7px 2px;font-size:.85rem}audio{max-width:100%;width:100%;height:42px;display:block}.feedback{display:block;min-height:2.7em;margin:8px 0 0;color:var(--soft);font-size:.79rem}
 .response{min-height:20rem}.badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.badges span{font-size:.71rem;color:var(--cyan);border:1px solid #2d5a6c;border-radius:4px;padding:2px 6px}.response h3{font-size:1.3rem;margin-bottom:6px}.response p{color:var(--soft);font-size:.9rem}.response dl{margin:0;padding:0}.response dl div{border-top:1px solid var(--line);padding:8px 0}.response dt{font-size:.77rem;color:var(--soft)}.response dd{font-size:.98rem;font-weight:650;margin:0}.lower{display:flex;align-items:center;justify-content:space-between;margin-top:16px;gap:12px;flex-wrap:wrap}.lower p{margin:0;color:var(--soft);font-size:.88rem}.action{color:#061920;background:var(--cyan);border-color:var(--cyan);font-weight:750;display:inline-block}.action:hover{color:var(--text)}footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-block:24px;color:var(--soft);font-size:.85rem}
 @media(max-width:850px){.layout{grid-template-columns:1fr 1fr}.holo{grid-column:2;grid-row:1/3}.response{min-height:0}}@media(max-width:580px){.layout{display:flex;flex-direction:column}.card{width:100%}.holo{order:-1}.sphere{width:190px}.card{padding:16px}.intro>p:last-child{margin-bottom:18px}.response{min-height:0}}
+
+.live-card{margin:19px 0}.live-top{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}.live-top .eyebrow{margin:0 0 3px}.live-top h2{font-size:clamp(1.4rem,4vw,2rem)}.live-grid{display:grid;grid-template-columns:1.22fr 1fr;gap:18px}.live-grid>*{min-width:0}.live-box{border:1px solid var(--line);background:#0b1929;border-radius:14px;padding:16px;min-width:0}.live-box h3{margin:0 0 8px}.live-label{display:block;color:var(--soft);font-size:.88rem;font-weight:700;margin:3px 0 6px}.live-input{display:flex;gap:7px}.live-input input{flex:1;min-width:0;border:1px solid #426478;background:#0f2134;color:var(--text);font:inherit;border-radius:9px;padding:10px;min-height:45px}.live-input input:focus-visible,.live-options input:focus-visible{outline:3px solid var(--amber);outline-offset:3px}.live-input button{white-space:nowrap}.live-options{display:flex;gap:7px 11px;flex-wrap:wrap;align-items:center;margin-top:12px}.live-options label{display:flex;align-items:center;gap:6px;color:var(--soft);font-size:.88rem}.live-options input{accent-color:var(--cyan);width:19px;height:19px}.live-notice{margin:10px 0 1px;font-size:.81rem;color:var(--soft)}.live-privacy{display:block;color:var(--amber)}.live-question{font-size:1.08rem;color:var(--cyan);margin:0 0 3px;overflow-wrap:anywhere}.live-example{color:var(--soft);font-size:.86rem;margin:0 0 14px}.live-status{font-size:.82rem;min-height:2.5em;margin:7px 0 0;color:var(--soft)}.live-brief{margin:0}.live-brief div{border-top:1px solid var(--line);padding:6px 0}.live-brief dt{color:var(--soft);font-size:.8rem}.live-brief dd{margin:1px 0 0;overflow-wrap:anywhere;font-size:.92rem}.live-actions{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 0}.live-actions button,.live-actions .action{font-size:.85rem}.live-hide,.live-hide[hidden]{display:none}.live-grid button:disabled{cursor:not-allowed;opacity:.63}.live-ai-tag{font-weight:750;color:var(--cyan);font-size:.73rem;letter-spacing:.1em;white-space:nowrap}.live-cta{margin-top:12px}.live-cta p{font-size:.84rem;color:var(--soft);margin:7px 0 0}@media(max-width:700px){.live-grid{grid-template-columns:1fr}}@media(max-width:350px){.live-top{display:block}.live-input{flex-wrap:wrap}.live-input button{flex:1}}
 </style>
 </head>
 <body>
@@ -23,9 +25,43 @@ header,main,footer{max-width:1180px;margin:auto;padding-inline:clamp(16px,4vw,46
 <main>
 <section class="intro" aria-labelledby="title">
 <p class="eyebrow">AAROHAN INTERACTIVE DEMO</p><h1 id="title">Meet Aarohi.</h1>
-<p>Follow a customer request from the first conversation to the sales dashboard, then hear recorded previews from the MAYA Voice Engine.</p>
+<p>Talk through a sample quote request, see how it reaches a sales dashboard, and hear recorded previews from the MAYA Voice Engine.</p>
 </section>
 <noscript><p>The workflow controls need JavaScript. You can still <a href="/guides/whatsapp-crm-workflow.html">read the workflow example</a> or <a href="/voice-studio.html">visit Voice Studio</a>.</p></noscript>
+
+<section class="card live-card" id="talk-to-aarohi" aria-labelledby="talk-title">
+<div class="live-top"><div><p class="eyebrow">TWO-WAY DEMO · ENGLISH</p><h2 id="talk-title">Talk through a quote request</h2></div><span class="live-ai-tag">GUIDED WORKFLOW</span></div>
+<p class="hint">Answer a few questions about a fictional order. Aarohi asks the next one and builds a brief for a sales team to review. Speak or type; either way, nothing is submitted.</p>
+<noscript><p>This conversation needs JavaScript. You can still read <a href="/guides/whatsapp-crm-workflow.html#quote-workflow-demo">the quote example</a>.</p></noscript>
+<div class="live-grid">
+<div class="live-box">
+<h3>Conversation</h3>
+<p class="live-question" id="talk-question" aria-live="polite" aria-atomic="true">What product or service would this customer like a quote for?</p>
+<p class="live-example" id="talk-example">Example: 12-by-10 inch printed cartons</p>
+<form id="talk-form" autocomplete="off">
+<label for="talk-input" class="live-label">Your answer (fictional details only)</label>
+<div class="live-input"><input id="talk-input" autocomplete="off" maxlength="160" placeholder="Type an answer…" aria-describedby="talk-example talk-privacy"><button type="submit" id="talk-send">Reply</button></div>
+</form>
+<div class="live-options">
+<button type="button" id="talk-mic" aria-describedby="talk-privacy" disabled>Speak answer</button>
+<label><input type="checkbox" id="talk-voice" disabled> Read replies aloud</label>
+</div>
+<p class="live-notice live-privacy" id="talk-privacy">If you choose Speak answer, your browser’s speech service may process microphone audio. This demo does not store audio or transcripts. For no microphone access, type instead. Don’t enter real customer or contact details.</p>
+<p class="live-status" id="talk-status" role="status">This English conversation works with typed answers.</p>
+</div>
+<div class="live-box">
+<h3>Review the quote brief</h3><p class="hint" id="talk-count">0 of 4 details completed</p>
+<dl class="live-brief">
+<div><dt>Product or service</dt><dd id="talk-brief-0">Not answered yet</dd></div>
+<div><dt>Quantity or scope</dt><dd id="talk-brief-1">Not answered yet</dd></div>
+<div><dt>Delivery area</dt><dd id="talk-brief-2">Not answered yet</dd></div>
+<div><dt>Timing</dt><dd id="talk-brief-3">Not answered yet</dd></div>
+</dl>
+<div class="live-actions"><button type="button" id="talk-edit" hidden>Edit last answer</button><button type="button" id="talk-reset" hidden>Start over</button></div>
+<div class="live-cta"><a class="action" href="/#quick-enquiry">Discuss this for your business →</a><p>No quote is priced or sent. The example brief stays on this page; the link opens our separate enquiry form.</p></div>
+</div>
+</div>
+</section>
 <div class="layout">
 <section id="controls" class="card" aria-labelledby="scenario-heading" tabindex="-1">
 <h2 id="scenario-heading">Try a workflow</h2><p class="hint">Pick a step to see what Aarohi could help your team do.</p>
@@ -89,5 +125,124 @@ player.addEventListener('playing',()=>{setState('Playing recorded '+voices[voice
 player.addEventListener('pause',()=>{if(!player.ended)setState('Ready • demo mode');});
 player.addEventListener('ended',()=>{setState('Ready • demo mode');get('voice-feedback').textContent=voices[voice]+' preview finished.';});
 player.addEventListener('error',()=>{setState('Audio unavailable');get('voice-feedback').textContent='Could not load this preview. Try a different language or visit Voice Studio.';});
+
+(() => {
+ const questions=[
+ ['What product or service would this customer like a quote for?','Example: 12-by-10 inch printed cartons'],
+ ['What quantity or scope should the quote cover?','Example: 250 units, with one design'],
+ ['Where would the order be delivered?','Example: Manchester, UK. Use a city or region, not a street address.'],
+ ['When would the customer need it?','Example: By the end of next month']
+ ];
+ const answers=[]; const button=get('talk-mic'), input=get('talk-input'), form=get('talk-form');
+ const status=get('talk-status'), speakToggle=get('talk-voice'), submit=get('talk-send');
+ const reset=get('talk-reset'), edit=get('talk-edit');
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const synth=window.speechSynthesis;
+ const canSpeak=Boolean(synth&&window.SpeechSynthesisUtterance);
+ const doneText='Your quote brief is ready to review. A person would confirm the price and delivery date.';
+ let step=0, active=null, micMarked=false, micRequested=false;
+ const promptText=()=>step===questions.length?doneText:questions[step][0];
+ function setStatus(message){status.textContent=message;}
+ function stopPreview(){
+  if(!player.paused){player.pause();}
+ }
+ function say(message){
+  if(!canSpeak||!speakToggle.checked)return;
+  stopPreview(); synth.cancel();
+  const ut=new SpeechSynthesisUtterance(message);
+  ut.lang='en-GB';
+  ut.onstart=()=>{if(!active){setState('Speaking • browser voice',true);}};
+  ut.onend=ut.onerror=()=>{if(!active&&player.paused)setState('Ready • demo mode');};
+  synth.speak(ut);
+ }
+ function cancelSpeech(){
+  if(canSpeak){synth.cancel();}
+  if(!active&&player.paused)setState('Ready • demo mode');
+ }
+ function releaseSession(session,output){
+  if(active!==session)return false;
+  active=null;button.textContent='Speak answer';micMarked=false;
+  if(player.paused)setState('Ready • demo mode');
+  if(output)setStatus(output);
+  return true;
+ }
+ function abandonSession(){
+  if(!active)return;
+  const session=active;
+  releaseSession(session);
+  try{session.abort();}catch(error){/* Already stopped. */}
+ }
+ function render(){
+  const done=step===questions.length;
+  get('talk-question').textContent=promptText();
+  get('talk-example').textContent=done?'Check the four details below or beside this conversation. Nothing has been sent.':questions[step][1];
+  get('talk-count').textContent=step+' of 4 details completed';
+  questions.forEach((_,i)=>{get('talk-brief-'+i).textContent=answers[i]||'Not answered yet';});
+  submit.disabled=done;input.disabled=done;button.disabled=done||!Recognition;
+  reset.hidden=!step; edit.hidden=!step;
+ }
+ function validAnswer(text){return text.replace(/\s+/g,' ').trim().slice(0,160);}
+ function handleAnswer(answer,method){
+  if(step>=questions.length)return;
+  const filtered=validAnswer(answer);
+  if(!filtered){setStatus('Enter an answer or try speaking again.');return;}
+  abandonSession();answers[step]=filtered;step++;
+  input.value='';render();
+  const complete=step===questions.length;
+  setStatus(complete?'Brief ready. Review it before discussing a real project.':(method==='speech'?'Speech received. ':'Answer recorded for this demo. ')+'Ready for the next answer.');
+  if(complete&&document.activeElement===input)edit.focus();
+  say(promptText());
+ }
+ function startMic(){
+  if(!Recognition||step>=questions.length)return;
+  if(active){
+   const current=active; button.textContent='Speak answer';
+   setStatus('Finishing the recording…');
+   try{current.stop();}catch(err){releaseSession(current,'Microphone stopped. Type your answer or try again.');}
+   return;
+  }
+  cancelSpeech();stopPreview();
+  if(!micRequested&&canSpeak){speakToggle.checked=true;}
+  micRequested=true;
+  let session;
+  try {session=new Recognition();session.lang='en-GB';session.continuous=false;session.interimResults=false;session.maxAlternatives=1;}
+  catch(err){setStatus('Microphone is not available. You can type your answer.');return;}
+  active=session;micMarked=false;
+  session.onstart=()=>{
+   if(active!==session)return;
+   micMarked=true;button.textContent='Stop listening';
+   setState('Listening • browser speech');
+   setStatus('Listening now. Speak one short answer in English.');
+  };
+  session.onresult=event=>{
+   if(active!==session)return;
+   const result=event.results[event.resultIndex||0];
+   const transcript=result?.[0]?.transcript||'';
+   if(!releaseSession(session))return;
+   if(!validAnswer(transcript)){setStatus('No speech was recognised. Try again or type your answer.');return;}
+   handleAnswer(transcript,'speech');
+  };
+  session.onerror=event=>{
+   const error=event.error;
+   const blocked=error==='not-allowed'||error==='service-not-allowed';
+   const detail=blocked?'Microphone access was not allowed. Type your answer below the question.':error==='no-speech'?'No speech was detected. Try again or type your answer.':error==='audio-capture'?'No microphone was found. Type your answer instead.':'Speech recognition is unavailable right now. Type your answer instead.';
+   releaseSession(session,detail);
+  };
+  session.onend=()=>{
+   if(active===session)releaseSession(session,micMarked?'Listening ended before an answer was recognised. Try again or type.':'The microphone could not start. Type your answer.');
+  };
+  setStatus('Waiting for microphone access…');
+  try{session.start();}catch(err){releaseSession(session,'Microphone could not start. Type your answer instead.');}
+ }
+ form.addEventListener('submit',event=>{event.preventDefault();handleAnswer(input.value,'typed');});
+ button.addEventListener('click',startMic);
+ speakToggle.disabled=!canSpeak;
+ speakToggle.addEventListener('change',()=>{if(speakToggle.checked){abandonSession();say(promptText());}else{cancelSpeech();}});
+ player.addEventListener('play',()=>{if(active)abandonSession();cancelSpeech();});
+ edit.addEventListener('click',()=>{abandonSession();cancelSpeech();if(step===0)return;step--;input.value=answers.pop();render();input.focus();setStatus('Edit this answer and reply again.');});
+ reset.addEventListener('click',()=>{abandonSession();cancelSpeech();step=0;answers.length=0;input.value='';render();input.focus();setStatus('Started a new demo. No previous answers are retained.');});
+ if(!Recognition)setStatus('Microphone recognition is not supported here. Type an answer to use the same workflow.');
+ render();
+})();
 </script>
 </body></html>
