@@ -40,6 +40,8 @@
  lang.addEventListener('change',()=>remember('aarohiFloatLanguage',lang.value));
  let mic=null,micTimer=0,navigationTimer=0,utterance=null;
  function setStatus(s){status.textContent=s;}
+ if(lang.value==='gu-IN')setStatus('તમારી જરૂરિયાત લખો અથવા નીચે સેવા પસંદ કરો.');
+ if(lang.value==='hi-IN')setStatus('अपनी ज़रूरत लिखें या नीचे सेवा चुनें।');
  function stopMic(abort=true){
    clearTimeout(micTimer);const current=mic;mic=null;delete launch.dataset.active;speak.textContent='Speak';
    if(abort&&current)try{current.abort();}catch{}
