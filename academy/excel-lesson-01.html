@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advanced Excel Lesson 01 | AAROHAN AI Career Academy</title>
+<meta name="description" content="Practice turning a messy sales range into an Excel Table, fixing numbers stored as text, and filtering by region. Free lesson preview with fictional data.">
+<link rel="canonical" href="https://aarohanaiworld.com/academy/excel-lesson-01.html">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<style>
+:root{color-scheme:dark;--bg:#07172d;--card:#102746;--line:#45688a;--ink:#e9f4ff;--muted:#bfd6ed;--cyan:#80dfff;--gold:#f8cf72}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+main{width:min(100%,54rem);margin:auto;padding:clamp(14px,4vw,30px)}a{color:var(--cyan)}a,button,input,select{touch-action:manipulation}
+header,section{margin:1rem 0;padding:clamp(14px,4vw,26px);background:var(--card);border:1px solid var(--line);border-radius:18px}
+.eyebrow{color:var(--gold);font-weight:700;letter-spacing:.06em;font-size:.85rem}h1{color:var(--gold);font-size:clamp(1.65rem,5vw,2.5rem);line-height:1.16;margin:.45rem 0}h2{color:var(--cyan);font-size:1.35rem;margin:0 0 .8rem}
+.note,footer{color:var(--muted)}table{width:100%;table-layout:fixed;border-collapse:collapse}
+caption{text-align:left;color:var(--muted);margin:0 0 .5rem}th,td{padding:.45rem .35rem;text-align:left;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+th:first-child{width:27%}th:last-child{width:25%}th:last-child,td:last-child{text-align:right}
+ol{padding-left:1.35rem}li{padding:.25rem 0}code,kbd{color:#fff1cf;overflow-wrap:anywhere}label{display:block;font-weight:650;margin:.9rem 0}
+button,input,select{font:inherit;min-height:44px;max-width:100%;border:1px solid var(--cyan);border-radius:8px;color:#102746;background:#e9f4ff;padding:.55rem .65rem}
+input,select{display:block;width:100%;margin-top:.25rem}button{cursor:pointer;font-weight:700;background:var(--cyan)}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+#feedback:not(:empty){padding:.65rem .9rem;background:#0c2039;border-left:4px solid var(--cyan);margin-top:1rem}details{margin-top:1rem}
+</style>
+</head>
+<body><main>
+<nav aria-label="Breadcrumb"><a href="/academy/">← AAROHAN AI Career Academy</a></nav>
+<header><p class="eyebrow">FREE LESSON PREVIEW · EXCEL BEGINNER → ADVANCED</p>
+<h1>Clean a sales sheet and filter East</h1>
+<p>Learn how to convert a range into an Excel Table, fix a sale stored as text, and work out the total for one region. About 15 minutes.</p>
+<p class="note">Lesson 01 starts at beginner level. English lesson with fictional data. This is a self-paced preview, not a live AI tutor. Academy enrollment is not open.</p></header>
+<section aria-labelledby="sample-heading"><h2 id="sample-heading">Start with the practice data</h2>
+<p><a href="./AAROHAN_Excel_01_Sales_Table_Practice.xlsx" download>Download the Excel workbook (.xlsx)</a>. Open <strong>Raw Sales</strong> and practice on a copy. You can also enter these sample rows yourself.</p>
+<table><caption>Enter A1:C7. For C3, type <code>&#39;800</code> so Excel stores the 800 as text.</caption>
+<thead><tr><th scope="col">Region</th><th scope="col">Product</th><th scope="col">Sales</th></tr></thead>
+<tbody><tr><td>West</td><td>Notebook</td><td>1,250</td></tr><tr><td>East</td><td>Pen set</td><td>800 (text)</td></tr><tr><td>West</td><td>Desk lamp</td><td>1,700</td></tr><tr><td>North</td><td>Planner</td><td>600</td></tr><tr><td>East</td><td>Backpack</td><td>1,400</td></tr><tr><td>West</td><td>Marker set</td><td>950</td></tr></tbody></table>
+</section>
+<section aria-labelledby="steps-heading"><h2 id="steps-heading">Follow along in Excel</h2><p>New to Excel? Letters name <strong>columns</strong>, numbers name <strong>rows</strong>, and a <strong>cell</strong> is where they meet. <code>C3</code> means column C, row 3. <code>A1:C7</code> means the rectangle from A1 through C7. A formula starts with <code>=</code>.</p><ol>
+<li>Select <code>A1:C7</code>. Choose <strong>Insert → Table</strong> and confirm that the table has headers.</li>
+<li>Check <code>=ISNUMBER(C3)</code> in a separate cell. If it returns FALSE, select C3 and use <strong>Convert to Number</strong> if offered, or replace the cell with numeric <code>800</code> without the apostrophe. Check that <code>ISNUMBER</code> returns TRUE.</li>
+<li>In a cell outside the table, enter <code>=SUM(C2:C7)</code>. The cleaned sales should add to <strong>6,700</strong>.</li>
+<li>Open the <strong>Region</strong> filter, select only <strong>East</strong>, and count the visible rows. To total only visible sales, use <code>=SUBTOTAL(109,C2:C7)</code> outside the table. Ordinary SUM still includes filtered-out rows.</li>
+</ol></section>
+<section aria-labelledby="practice-heading"><h2 id="practice-heading">Check your own work</h2>
+<p>Try it yourself before checking. Answers stay in this page; no account is required.</p>
+<div id="exercise" hidden>
+<label for="issue">What fixed C3?
+<select id="issue"><option value="">Choose an answer</option><option value="number">Convert the text to a number</option><option value="format">Change the display format only</option><option value="header">Rename the column</option></select></label>
+<label for="count">How many East rows are visible?
+<input id="count" inputmode="numeric" maxlength="10" autocomplete="off"></label>
+<label for="total">What is the total East sales amount?
+<input id="total" inputmode="decimal" maxlength="14" autocomplete="off"></label>
+<button id="check" type="button">Check my answers</button>
+<div id="feedback" role="status" aria-live="polite"></div></div>
+<noscript><p>The automatic answer check needs JavaScript. Use the answer key below instead.</p></noscript>
+<details><summary>Reveal the answer key after you try</summary><p>C3 must be numeric. East has 2 orders: Pen set at 800 and Backpack at 1,400. Total East sales: 2,200.</p></details>
+</section>
+<footer>AAROHAN AI WORLD · One lesson preview · No login, payments, or enrollment.</footer>
+</main>
+<script>
+(() => {
+  'use strict';
+  const el = id => document.getElementById(id);
+  const matches = (raw, number) => {
+    const s = raw.trim();
+    return /^(?:[0-9]{1,9}|[0-9]{1,3}(?:,[0-9]{3}){1,2})(?:\.[0-9]{1,2})?$/.test(s)
+      && Number(s.replaceAll(',', '')) === number;
+  };
+  const feedback = el('feedback');
+  el('exercise').hidden = false;
+  el('check').addEventListener('click', () => {
+    if (!el('issue').value || !el('count').value.trim() || !el('total').value.trim()) {
+      feedback.textContent = 'Please answer all three questions first.';
+      return;
+    }
+    const hints = [];
+    if (el('issue').value !== 'number') hints.push('C3: formatting does not change the type. Convert the text to a number.');
+    if (!matches(el('count').value, 2)) hints.push('Count the visible data rows after you filter to East. Do not count the header.');
+    if (!matches(el('total').value, 2200)) hints.push('Double-check C3, then add the visible East sales only.');
+    feedback.textContent = hints.length ? 'Not yet. ' + hints.join(' ') : 'Correct: C3 is numeric, East has 2 orders, and their sales total is 2,200.';
+  });
+})();
+</script>
+</body>
+</html>
