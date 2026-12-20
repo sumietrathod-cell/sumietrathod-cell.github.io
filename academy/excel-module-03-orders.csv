@@ -1,0 +1,9 @@
+Order ID,Product,Region,Quantity
+ORD-001,Cartons,East,120
+ORD-002,Labels,West,75
+ORD-003,Sleeves,East,100
+ORD-004,Inserts,West,40
+ORD-005,Tags,North,150
+ORD-006,Tape,South,65
+ORD-007,Wrap,East,80
+ORD-008,Mailer,South,105
