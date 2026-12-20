@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Excel Module 03: SUMIF and COUNTIF | AAROHAN AI Career Academy</title>
+<meta name="description" content="Free hands-on Excel course preview. Use SUMIF and COUNTIF to report regional order quantities and order counts from fictional data.">
+<link rel="canonical" href="https://aarohanaiworld.com/academy/excel-lesson-03.html">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>*{box-sizing:border-box}body{margin:0;background:#07172d;color:#e9f4ff;font:1rem/1.6 system-ui,sans-serif}main{max-width:56rem;margin:auto;padding:clamp(.9rem,4vw,2.4rem)}section,header{padding:clamp(.9rem,4vw,1.8rem);margin:1rem 0;background:#102746;border:1px solid #49739b;border-radius:1rem}a,h2{color:#91e5ff}a:focus-visible,summary:focus-visible{outline:3px solid #f8cf72;outline-offset:4px}h1{font-size:clamp(1.9rem,6vw,3rem);line-height:1.16;color:#f8cf72;margin:.6rem 0}h2{font-size:1.35rem}table{border-collapse:collapse;width:100%}th,td{padding:.38rem .32rem;text-align:left;border-bottom:1px solid #49739b}td:last-child,th:last-child{text-align:right}caption{text-align:left;margin-bottom:.5rem}.data{overflow-x:auto}code{color:#fff3b4;overflow-wrap:anywhere}summary{cursor:pointer;color:#91e5ff;font-weight:bold}nav{display:flex;flex-wrap:wrap;gap:.75rem 1rem}li+li{margin-top:.75rem}.tag{color:#bad4ec;font-size:.9rem;letter-spacing:.03em}</style></head>
+<body><main><nav aria-label="Course navigation"><a href="/academy/">Career Academy</a><a href="/academy/excel-lesson-01.html">Excel Lesson 01</a></nav>
+<header><p class="tag">EXCEL FOUNDATIONS · MODULE 03 · FREE LESSON PREVIEW</p><h1>SUMIF and COUNTIF by region</h1><p>Build an order report that answers two different questions: how many units were ordered and how many orders were placed?</p><p lang="gu">આ પાઠમાં તમે વિસ્તાર પ્રમાણે કુલ યુનિટ અને ઓર્ડરની સંખ્યા અલગથી કાઢશો.</p><p>Self-paced lesson from the Aarohi Excel series. No sign-up or payment.</p></header>
+<section><h2>1. Open the practice data</h2><p><a href="/academy/excel-module-03-orders.csv" download>Download the practice data (CSV)</a>. Open it in Excel and save a copy as an Excel workbook before adding your formulas. The headers go in row 1, so the order data occupies rows 2–9.</p>
+<div class="data"><table><caption>Eight fictional orders</caption><thead><tr><th scope="col">Order ID</th><th scope="col">Product</th><th scope="col">Region</th><th scope="col">Quantity</th></tr></thead><tbody><tr><td>ORD-001</td><td>Cartons</td><td>East</td><td>120</td></tr>
+<tr><td>ORD-002</td><td>Labels</td><td>West</td><td>75</td></tr>
+<tr><td>ORD-003</td><td>Sleeves</td><td>East</td><td>100</td></tr>
+<tr><td>ORD-004</td><td>Inserts</td><td>West</td><td>40</td></tr>
+<tr><td>ORD-005</td><td>Tags</td><td>North</td><td>150</td></tr>
+<tr><td>ORD-006</td><td>Tape</td><td>South</td><td>65</td></tr>
+<tr><td>ORD-007</td><td>Wrap</td><td>East</td><td>80</td></tr>
+<tr><td>ORD-008</td><td>Mailer</td><td>South</td><td>105</td></tr></tbody></table></div></section>
+<section><h2>2. Build and check your report</h2>
+<ol><li>Type <strong>East, West, North, South</strong> in F2:F5. In G2, type <code>=SUMIF($C$2:$C$9,F2,$D$2:$D$9)</code>. It looks for the region in column C and adds matching quantities from column D.</li>
+<li>In H2, type <code>=COUNTIF($C$2:$C$9,F2)</code>. It counts matching order rows instead of adding quantities.</li>
+<li>Copy G2:H2 down to row 5. The dollar signs keep the data ranges fixed; F2 moves to the next region.</li>
+<li>In G6 and H6, sum each report column. Check those totals against <code>=SUM(D2:D9)</code> and <code>=COUNTA(A2:A9)</code>.</li></ol>
+<p>If your Excel uses semicolons between arguments, replace the commas in the formulas with semicolons.</p></section>
+<section><h2>3. Try it before opening the answers</h2><ol><li>Change the West order in D5 from 40 to 110. Predict what changes in your report. Then restore 40.</li><li>Count orders of at least 100 units and add their quantities. Decide whether an order of exactly 100 counts.</li></ol>
+<details><summary>Reveal checked answers</summary><ul><li>East: 300 units across 3 orders.</li><li>West: 115 units across 2 orders.</li><li>North: 150 units across 1 orders.</li><li>South: 170 units across 2 orders.</li></ul><p>Overall: <strong>735 units across 8 orders</strong>. After changing D5, West shows 185 units across 2 orders, and the overall total becomes 805 units across 8 orders.</p><p><code>=COUNTIF(D2:D9,"&gt;=100")</code> returns 4. <code>=SUMIF(D2:D9,"&gt;=100")</code> returns 475 after you restore D5 to 40. An order of exactly 100 counts.</p></details></section>
+<footer><p><a href="/academy/">Back to courses</a></p></footer></main></body></html>
