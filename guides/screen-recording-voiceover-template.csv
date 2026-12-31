@@ -1,0 +1,5 @@
+"Scene","Start","End","Screen action","Narration draft","Glossary term","Review status"
+"01","00:00","00:07","Open the fictional inventory dashboard","Open Inventory and select the warehouse you want to review.","Inventory","Draft"
+"02","00:07","00:14","Display the available stock and minimum quantity columns","Compare available stock with the minimum level for each item.","Minimum level","Draft"
+"03","00:14","00:22","Highlight the row for labels below minimum","Labels are below the minimum. Select the highlighted row to review the shortage.","Labels","Draft"
+"04","00:22","00:30","Show the review action and notes","Add a review note and ask the stock owner to confirm the next step.","Review note","Draft"
